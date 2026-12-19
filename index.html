@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game evaluation framework</title>
+<meta name="claude:search" content="A bilingual (English and Vietnamese) dashboard for evaluating mobile games for licensing or competitive benchmarking. A portfolio overview shows score ranking, a section heatmap and verdict mix; a step-by-step wizard collects facts and 1 to 5 judgement scores against written anchors; a scorecard page turns them into a gauge, radar, SWOT, segmented next actions and evidence images. Similar to a due diligence scorecard or SaaS analytics dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--p:#7367F0;--pl:#A99BFF;--ps:#EDEAFF;--c:#00CFE8;--cs:#E0F9FC;--g:#28C76F;--gs:#E3F8EC;--o:#FF9F43;--os:#FFF1E3;--r:#EA5455;--rs:#FCE8E8;--k:#FF6FAD;--ks:#FFF0F7;--bg:#F5F7FC;--card:#fff;--ink:#1E293B;--mute:#64748B;--mute2:#94A3B8;--line:#E7ECF3;--sh:0 4px 20px rgba(31,38,135,.05);--shm:0 8px 28px rgba(31,38,135,.08);--shh:0 12px 32px rgba(31,38,135,.12);--shp:0 8px 24px rgba(115,103,240,.18);--gp:linear-gradient(135deg,#7367F0 0%,#A99BFF 100%);--gsoft:linear-gradient(135deg,#F6F4FF 0%,#F3FAFF 55%,#FFF7FB 100%);--hd:Poppins,Inter,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:var(--hd);margin:0;line-height:1.2;font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;padding:0 14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .18s,box-shadow .18s,border-color .18s}
+button:hover{border-color:var(--pl)}
+button.pri{background:var(--gp);color:#fff;border:0;box-shadow:var(--shp)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,.hr:focus-visible{outline:3px solid var(--pl);outline-offset:2px}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 12px;min-height:42px;font-size:16px;width:100%}
+textarea{resize:vertical;min-height:84px}
+.ic{width:18px;height:18px;flex:none}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{background:#fff;border-right:1px solid var(--line);padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;gap:10px;align-items:center;padding:0 6px}
+.brand i{width:38px;height:38px;border-radius:12px;background:var(--gp);display:grid;place-items:center;color:#fff;box-shadow:var(--shp)}
+.brand b{font:600 15px/1.2 var(--hd)}.brand small{display:block;color:var(--mute);font-size:12px}
+.nav{display:grid;gap:4px}
+.nav a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:var(--mute);text-decoration:none;font-weight:600}
+.nav a{color:#525252}
+.nav a:hover{background:#FAFAFA;color:#171717}
+.nav a.on{background:#F4F4F5;color:#171717;box-shadow:inset 2px 0 0 #F26522}
+.cur{margin-top:auto;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.cur .cv{aspect-ratio:16/9;background:var(--gp) center/cover}
+.cur div.t{padding:10px 12px}.cur b{display:block;font-size:13px}.cur span{font-size:12px;color:var(--mute)}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;min-height:34px;border-radius:9px;background:transparent;color:var(--mute);padding:0 12px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--p);box-shadow:var(--sh)}
+.main{padding:22px 28px 60px;display:grid;gap:22px;align-content:start}
+.top{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between}
+.top h1{font-size:28px}.top p{margin:2px 0 0;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools select{width:auto;min-width:200px;font-weight:600}
+@media(max-width:640px){.tools{display:grid;grid-template-columns:1fr repeat(4,auto);width:100%}.tools select{grid-column:1/-1}.tools .seg{grid-column:1/2;justify-self:start}#b-copy span,#b-io span,#b-new span,#b-undo span{display:none}#b-copy,#b-io,#b-new,#b-undo{width:44px;padding:0}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;z-index:30;flex-direction:row;padding:6px 8px;border-right:0;border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(31,38,135,.08)}.brand,.cur,.side .seg{display:none}.nav{grid-template-columns:repeat(5,1fr);width:100%}.nav a{flex-direction:column;gap:2px;font-size:11px;padding:6px}.main{padding:16px 14px 96px}.tools select{min-width:0;flex:1}}
+</style>
+<div class="app">
+<aside class="side">
+ <div class="brand"><i id="brandIco"></i><div><b>Game Eval</b><small>GSSEA framework</small></div></div>
+ <nav class="nav" id="nav"></nav>
+ <div class="seg" id="lang" aria-label="Language"><button data-lg="en">EN</button><button data-lg="vi">VI</button></div>
+ <div class="cur" id="curCard"></div>
+</aside>
+<div class="main">
+ <div class="top"><div><h1 id="vTitle">Overview</h1><p id="vSub"></p></div>
+  <div class="tools"><select id="gsel" aria-label="Game"></select><div class="seg" id="mode"><button data-m="lic"></button><button data-m="comp"></button></div><span class="saved" id="saved" aria-live="polite"></span><button id="b-undo" disabled></button><button id="b-new" class="pri"></button><button id="b-copy"></button><button id="b-io"></button></div></div>
+ <noscript><p><b>This tool needs JavaScript. Open it in Safari or Chrome.</b></p></noscript>
+ <div id="view"></div>
+</div>
+</div>
+
+<style>
+#view{display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:22px}
+.card>h3{font-size:16px;margin-bottom:4px;display:flex;align-items:center;gap:10px}
+.card>.sub{color:var(--mute);font-size:13px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:1/-1}
+@media(max-width:1100px){.c3{grid-column:span 6}.c4,.c5,.c7,.c8{grid-column:1/-1}}
+@media(max-width:640px){.c3,.c6{grid-column:1/-1}}
+.chip{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none}
+.chip svg{width:22px;height:22px}
+.t-p{background:var(--ps);color:var(--p)}.t-t{background:#DDF7F3;color:#0F9488}.t-i{background:#E5EBFF;color:#3B5BDB}.t-c{background:var(--cs);color:#00a5ba}.t-g{background:var(--gs);color:#1f9d57}.t-o{background:var(--os);color:#e07f1f}.t-r{background:var(--rs);color:var(--r)}.t-k{background:var(--ks);color:#e0468a}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-weight:600;font-size:13px;white-space:nowrap}
+.pill svg{width:14px;height:14px}
+.v-go{background:var(--gs);color:#1f9d57}.v-watch{background:var(--os);color:#c96a12}.v-pass{background:var(--rs);color:var(--r)}.v-inc{background:var(--bg);color:var(--mute)}
+.lgo{display:inline-block;flex:none;background:#fff center/cover no-repeat;box-shadow:0 2px 8px rgba(31,38,135,.12);border:1px solid rgba(255,255,255,.6)}
+.lgo.mono{display:inline-grid;place-items:center;color:#fff;font:700 14px var(--hd);letter-spacing:.5px}
+.empty{display:flex;gap:14px;align-items:center;background:var(--bg);border:1px dashed #D5DCE8;border-radius:16px;padding:16px 18px;color:var(--mute)}
+.empty b{color:var(--ink);display:block;font-size:14px}
+.empty button{margin-left:auto}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--ps);color:var(--p)}
+.banner{background:var(--gp);color:#fff;border-radius:24px;padding:28px;box-shadow:var(--shp);display:grid;grid-template-columns:minmax(0,1fr) auto;isolation:isolate;gap:20px;align-items:center;position:relative;overflow:hidden}
+.banner::after{content:"";position:absolute;right:-60px;top:-80px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.12);z-index:-1;pointer-events:none}
+@media(max-width:640px){.banner{grid-template-columns:1fr;padding:22px}.banner h2{font-size:20px}.banner button{justify-self:start}}
+.banner h2{font-size:24px}.banner p{margin:6px 0 0;color:#EDEAFF;max-width:60ch}
+.banner button{background:#fff;color:var(--p);border:0;position:relative;z-index:1}
+.kpi{display:flex;gap:14px;align-items:flex-start}
+.kpi .lb{color:var(--mute);font-weight:500}
+.kpi .val{font:700 32px/1.1 var(--hd);margin-top:4px}
+.kpi .val small{font-size:14px;color:var(--mute2);font-weight:500}
+.kpi .ft{color:var(--mute);font-size:12px;margin-top:2px}
+.mix{display:flex;gap:14px;align-items:center}
+.mix ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px}
+.mix li{display:flex;align-items:center;gap:8px}.mix li i{width:10px;height:10px;border-radius:3px}
+.top1{display:flex;gap:12px;align-items:center}
+.top1 .th{width:76px;aspect-ratio:16/9;border-radius:10px;background:var(--gp) center/cover;flex:none}
+</style>
+
+<style>
+.rank{display:grid;gap:12px}
+.rk{display:grid;grid-template-columns:24px 44px minmax(0,1fr) 40px;gap:12px;align-items:center;cursor:pointer;border-radius:12px;padding:4px}
+.rk:hover{background:var(--bg)}
+.rk .n{font:600 13px var(--hd);color:var(--mute2);text-align:center}
+.rk .th{aspect-ratio:16/9;border-radius:8px;background:var(--gp) center/cover}
+.rk .nm{font-weight:600;font-size:13px;margin-bottom:5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between}
+.rk .tr{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}
+.rk .tr i{display:block;height:100%;border-radius:99px}
+.rk .s{font:700 18px var(--hd);text-align:right}
+.hm{width:100%;border-collapse:separate;border-spacing:4px;font-size:13px}
+.hm th{font-weight:600;color:var(--mute);font-size:12px;text-align:center;padding:4px}
+.hm th:first-child{text-align:left}
+.hm td{text-align:center;border-radius:10px;padding:10px 4px;font-weight:600}
+.hm td.g{text-align:left;background:none;padding:4px;min-width:190px}
+.hm td.g:last-child{min-width:0}
+.hm .gg{display:flex;gap:10px;align-items:center}.hm .gg i{width:54px;aspect-ratio:16/9;border-radius:7px;background:var(--gp) center/cover;flex:none}
+.hm tr.hr{cursor:pointer}.hm tr.hr:hover td.g b{color:var(--p)}
+.b0{background:var(--bg);color:var(--mute2)}.b1{background:#FCE8E8;color:#c43c3d}.b2{background:#FFF1E3;color:#c96a12}.b3{background:#E3F8EC;color:#1f9d57}.b4{background:#bdeccf;color:#137a42}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:12px}.legend span{display:flex;align-items:center;gap:6px}.legend i{width:14px;height:10px;border-radius:3px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.gc{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--sh);transition:transform .18s,box-shadow .18s;display:flex;flex-direction:column}
+.gc:hover{transform:translateY(-2px);box-shadow:var(--shh)}
+.gc .cv{aspect-ratio:16/9;background:var(--gp) center/cover;position:relative;display:grid;place-items:center;color:#fff}
+.gc .cv svg{width:40px;height:40px;opacity:.8}
+.gc .sc{position:absolute;right:10px;top:10px;background:#fff;border-radius:12px;padding:3px 10px;font:700 18px/1.3 var(--hd);box-shadow:var(--shm)}
+.gc .bd{padding:14px 16px 16px;display:grid;gap:8px;flex:1;position:relative;z-index:1}
+.gc .bd .lgo{border:3px solid #fff}
+.gc h4{font-size:15px}.gc .src{color:var(--mute);font-size:12px}
+.mb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:end;height:34px}
+.mb i{display:block;border-radius:4px 4px 2px 2px;min-height:4px}
+.gc .ft{display:flex;gap:8px;margin-top:auto}.gc .ft button{flex:1;min-height:36px;font-size:13px}
+</style>
+
+<style>
+.gh{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center}
+.gh .cv{aspect-ratio:16/9;border-radius:14px;background:var(--gp) center/cover;display:grid;place-items:center;color:#fff}
+.gh .cv svg{width:34px;height:34px}
+.gh .f{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
+.gh label,.fg label,.dec label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:5px}
+.gh #f-title{font:600 18px var(--hd)}
+@media(max-width:760px){.gh{grid-template-columns:1fr}.gh .cv{display:none}.gh .f{grid-template-columns:1fr 1fr}.gh .f>div:first-child{grid-column:1/-1}}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;padding:2px}
+.stp{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left;min-height:62px;justify-content:flex-start;font-weight:500}
+.stp.on{border-color:var(--p);box-shadow:var(--shp)}
+.stp svg.rg{width:36px;height:36px;flex:none;transform:rotate(-90deg)}
+.stp b{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+.stp small{white-space:nowrap}.stp small{color:var(--mute);font-size:11px}
+.ebar{position:sticky;top:0;z-index:20;background:rgba(245,247,252,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);margin:-6px -6px 0;padding:6px 6px 10px;display:grid;gap:10px;border-bottom:1px solid transparent}
+.eb1{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px 14px;box-shadow:var(--sh)}
+.eb1 .tt{flex:1;display:grid;gap:2px}
+.ttl{border:0;padding:2px 4px;min-height:34px;font:600 19px var(--hd);background:transparent}
+.ttl:hover,.eb1 .meta input:hover{background:var(--bg)}
+.eb1 .meta{display:flex;gap:6px}.eb1 .meta input{border:0;min-height:28px;padding:2px 4px;font-size:13px;color:var(--mute);width:auto;max-width:170px;background:transparent}
+.eb1 .meta input[type=date]{min-width:140px}
+.pgw{width:180px;display:grid;gap:5px}.pgt{display:flex;justify-content:space-between;align-items:baseline}.pgt b{font:700 18px var(--hd);color:var(--p)}.pgt small{color:var(--mute);font-size:12px}
+.pgw .tr{height:8px;background:var(--ps);border-radius:99px;overflow:hidden}.pgw .tr i{display:block;height:100%;width:0;background:var(--gp);border-radius:99px;transition:width .3s}
+.nxu{white-space:nowrap}
+.steps.scroll{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 4px}
+.steps.scroll .stp{flex:none;min-height:56px;padding:8px 12px}
+.okc{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}.okc svg{width:16px;height:16px}
+@media(max-width:900px){.pgw{display:none}.eb1{flex-wrap:wrap}.nxu span{display:none}.eb1 .meta input{max-width:130px}}
+.fgs{display:grid;gap:12px}
+textarea.one{min-height:42px;resize:none;overflow:hidden;line-height:1.45;padding-top:10px;padding-bottom:10px}
+@media(max-width:640px){.ebar{position:static;margin:0;padding:0;background:none;backdrop-filter:none}.live{position:static}}
+.fgp{border:1px solid var(--line);border-radius:16px;background:#fff}
+.fgp summary{list-style:none;display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;border-radius:16px}
+.fgp summary::-webkit-details-marker{display:none}
+.fgp summary:hover{background:var(--bg)}
+.fgp summary .chip{width:32px;height:32px;border-radius:10px}.fgp summary .chip svg{width:17px;height:17px}
+.fgp summary b{font:600 14px var(--hd)}.fgp summary small{color:var(--mute);background:var(--bg);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+.fgp .chev{margin-left:auto;color:var(--mute2);transition:transform .2s}.fgp[open] .chev{transform:rotate(90deg)}
+.fgp .fg{padding:4px 14px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chp{min-height:32px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:500;color:var(--mute)}
+.chp.on{background:var(--ps);border-color:var(--pl);color:var(--p);font-weight:600}
+.ipw{position:relative}.ipw.hasu input{padding-right:70px}.unit{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;color:var(--mute);background:var(--bg);border-radius:8px;padding:2px 8px;pointer-events:none}
+.ghost{background:transparent;min-height:36px;font-size:13px;color:var(--p);border-color:var(--ps)}
+.ah{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:13px;color:var(--ink);background:var(--bg);border-radius:12px;padding:9px 12px;min-height:40px}
+.ah.pre{background:var(--ps)}.ah em{font-style:normal;color:var(--mute)}
+.lvb{font:600 12.5px var(--hd);border-radius:8px;padding:1px 8px;white-space:nowrap}
+.lv1,.lv2{background:var(--rs);color:var(--r)}.lv3{background:var(--os);color:#c96a12}.lv4,.lv5{background:var(--gs);color:#1f9d57}
+.crits .anc{display:none}.crits.showrub .anc{display:grid}
+.crit.done{border-color:#D8E9DF}
+.pick button.pv{background:var(--ps);border-color:var(--pl)}
+.sfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);color:var(--mute);font-size:13px}
+.sfoot span{display:flex;gap:8px;align-items:center}.sfoot .ok{color:#1f9d57;font-weight:600}
+.alldone{display:grid;gap:8px;justify-items:center;background:var(--gs);color:#1f9d57;border-radius:14px;padding:12px}
+.dec .r{display:grid;justify-items:end;gap:6px}.dec .r small{color:var(--mute);font-size:12px}
+.why2{margin:0;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.ch3{display:flex;flex-wrap:wrap;gap:6px}
+.ch3 span{display:inline-flex;gap:5px;align-items:center;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px}
+.ch3 svg{width:13px;height:13px}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media(max-width:1200px){.ev{grid-template-columns:1fr}}
+.secH{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.secH .l{flex:1 1 420px}
+.secH .r{flex:none}
+.secH .l{display:flex;gap:14px}
+.secH h2{font-size:21px}.secH p{color:var(--mute);margin:4px 0 0;max-width:68ch}
+.secH .r{text-align:right}.secH .r b{font:700 30px/1 var(--hd);color:var(--p)}.secH .r small{display:block;color:var(--mute);font-size:12px;margin:4px 0 8px}
+.secH select{width:auto;font-size:13px;min-height:36px}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.fg .w{grid-column:1/-1}
+@media(max-width:640px){.fg{grid-template-columns:1fr}}
+.lbl{display:flex;align-items:center;gap:8px;font:600 14px var(--hd);margin-bottom:14px}
+.lbl small{font:500 12px Inter;color:var(--mute);background:var(--bg);border-radius:999px;padding:2px 10px}
+.crit{border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;transition:border-color .18s,box-shadow .18s}
+.crit.act{border-color:var(--pl);box-shadow:0 0 0 3px var(--ps)}
+.crits{display:grid;gap:14px}
+.ct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}
+.ct h4{font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ct p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.bdg{display:inline-flex;align-items:center;gap:4px;font:600 11px Inter;border-radius:999px;padding:2px 8px}
+.bdg svg{width:12px;height:12px}
+.bdg.red{background:var(--rs);color:var(--r)}.bdg.nw{background:var(--ps);color:var(--p)}
+.pw{display:grid;justify-items:end;gap:4px}
+.pick{display:grid;grid-template-columns:repeat(5,42px);gap:4px}
+.pick button{padding:0;min-height:40px;border-radius:10px;font-variant-numeric:tabular-nums}
+.pick button.f{color:#fff;border-color:transparent}
+.pick[data-v="1"] .f,.pick[data-v="2"] .f{background:var(--r)}
+.pick[data-v="3"] .f{background:var(--o)}
+.pick[data-v="4"] .f,.pick[data-v="5"] .f{background:var(--g)}
+.lvl{font-size:12px;color:var(--mute);min-height:16px;font-weight:500}
+.anc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.anc div{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:12.5px;color:var(--mute);border:1px solid transparent}
+.anc b{display:block;color:var(--ink);font-size:12px}
+.anc div.hit{background:var(--ps);border-color:var(--pl);color:var(--ink)}
+@media(max-width:640px){.anc{grid-template-columns:1fr}}
+.note{font-size:14px;min-height:40px}
+.live{position:sticky;top:186px;display:grid;gap:16px}
+.gauge{position:relative;width:170px;margin:0 auto}
+.gauge svg{width:100%;display:block}
+.gauge .n{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.gauge .n b{font:700 40px/1 var(--hd)}.gauge .n small{color:var(--mute);font-size:12px;margin-top:4px}
+.sbar{display:grid;gap:9px}
+.sb{display:grid;grid-template-columns:90px minmax(0,1fr) 30px;gap:8px;align-items:center;font-size:12px}
+.sb .tr{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}.sb .tr i{display:block;height:100%;border-radius:99px}
+.sb b{text-align:right}
+.flags{display:grid;gap:6px;font-size:12.5px}
+.flags div{display:flex;gap:6px;align-items:center;color:var(--r);font-weight:600}
+.navb{display:flex;justify-content:space-between;gap:10px}
+.kbd{font-size:12px;color:var(--mute);background:var(--bg);border-radius:12px;padding:10px 12px}
+.dec{display:grid;gap:20px}
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:760px){.quad{grid-template-columns:1fr}}
+.qb{border-radius:16px;padding:14px;border:1px solid var(--line)}
+.qb.full{grid-column:1/-1}
+.qb label{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;color:var(--ink);font-size:13px}
+.qb label span{color:var(--mute);font-weight:400}
+.qb label .chip{width:30px;height:30px;border-radius:9px}.qb label .chip svg{width:16px;height:16px}
+</style>
+
+<style>
+.rban{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:var(--shm)}
+.rban .cv{background:var(--gp) center/cover;min-height:260px;display:grid;place-items:center;color:#fff;background-image:radial-gradient(circle at 20% 20%,rgba(255,255,255,.18) 0 18%,transparent 19%),radial-gradient(circle at 85% 80%,rgba(255,255,255,.12) 0 22%,transparent 23%),linear-gradient(135deg,#7367F0,#A99BFF)}
+.rban .cv[style*=background-image]{background-size:cover}
+.rban .cv svg{width:60px;height:60px;opacity:.8}
+.rban .in{padding:26px;display:grid;gap:14px;align-content:center;background:var(--gsoft)}
+.rban h2{font-size:26px}.rban .src{color:var(--mute);font-size:13px}
+.rban .row{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.rban .gauge{margin:0;width:150px}
+.rban .vb{display:grid;gap:8px}
+.pill.lg{font-size:16px;padding:8px 16px}.pill.lg svg{width:18px;height:18px}
+.rflag{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:900px){.rban{grid-template-columns:1fr}.rban .cv{min-height:180px}}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.fact{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:14px;padding:12px}
+.fact .chip{width:34px;height:34px;border-radius:10px}.fact .chip svg{width:17px;height:17px}
+.fact small{display:block;color:var(--mute);font-size:11.5px}.fact b{font-size:13px;font-weight:600;display:block}
+.brk{display:grid;gap:14px}
+.bk{display:grid;grid-template-columns:34px minmax(0,1fr) 54px;gap:12px;align-items:center}
+.bk .chip{width:34px;height:34px;border-radius:10px}.bk .chip svg{width:17px;height:17px}
+.bk .nm{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:5px}.bk .nm small{color:var(--mute2);font-weight:500}
+.bk .tr{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}.bk .tr i{display:block;height:100%;border-radius:99px}
+.bk .s{font:700 18px var(--hd);text-align:right}
+.lst{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lst li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;font-size:13px}
+.lst .sc{font:700 13px var(--hd);border-radius:8px;padding:2px 8px}
+.lst b{font-weight:600}.lst span{color:var(--mute)}
+.sw{border-radius:18px;padding:18px;display:grid;gap:8px;align-content:start}
+.sw h4{display:flex;gap:10px;align-items:center;font-size:15px}
+.sw p{margin:0;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sw.s-g{background:var(--gs)}.sw.s-r{background:var(--rs)}.sw.s-c{background:var(--cs)}.sw.s-o{background:var(--os)}.sw.s-p{background:var(--ps)}.sw.s-k{background:var(--ks)}
+.sw .chip{background:#fff}
+.call{background:var(--gp);color:#fff;border-radius:20px;padding:20px 22px;display:flex;gap:14px;align-items:center;box-shadow:var(--shp)}
+.call .chip{background:rgba(255,255,255,.2);color:#fff}.call small{color:#EDEAFF;display:block;font-size:12px}.call b{font:600 16px var(--hd)}
+.qs{counter-reset:q;display:grid;gap:12px}
+.qs div{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
+.qs div::before{counter-increment:q;content:counter(q);width:32px;height:32px;border-radius:10px;background:var(--ps);color:var(--p);display:grid;place-items:center;font:600 14px var(--hd)}
+.qs b{display:block;font-size:13.5px}.qs span{color:var(--mute);font-size:13px}
+.evg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.evg figure{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fff;cursor:zoom-in}
+.evg img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.evg figcaption{padding:8px 12px;font-size:12.5px;font-weight:600}
+.muted{color:var(--mute2);font-size:13px}
+</style>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:900px){.flow{grid-template-columns:1fr}}
+.fl{border-radius:18px;padding:20px;display:grid;gap:10px;align-content:start;position:relative}
+.fl .no{font:700 13px var(--hd);color:var(--mute)}
+.fl h4{font-size:16px}.fl p{margin:0;color:var(--ink);font-size:13.5px}
+.scale{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px}
+.scale div{border-radius:12px;padding:12px;font-size:12.5px;color:#fff}
+.scale b{display:block;font:700 22px var(--hd)}
+
+.thr{display:flex;height:44px;border-radius:12px;overflow:hidden;font-weight:600;font-size:13px}
+.thr div{display:grid;place-items:center;color:#fff}
+.thrl{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-top:6px}
+.wbar{display:flex;height:30px;border-radius:10px;overflow:hidden;margin:6px 0 14px}
+.wbar div{display:grid;place-items:center;color:#fff;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden}
+table.ct2{border-collapse:collapse;width:100%;font-size:13px}
+.ct2 th,.ct2 td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ct2 th{color:var(--mute);font-weight:600;font-size:12px}
+.saved{font-size:12px;color:var(--mute2);white-space:nowrap}
+.pkr{display:flex;gap:6px;align-items:center}
+.nab{min-height:40px;padding:0 10px;font-size:12px;color:var(--mute);border-style:dashed}
+.nab.on{background:var(--bg);border-style:solid;border-color:var(--mute2);color:var(--ink)}
+.crit.isna{background:#FBFCFE}.crit.isna .pick{opacity:.45}
+.crit.need{border-color:#F5B5B5}.crit.need .note{border-color:var(--r);background:#FFF8F8}
+.nev{color:var(--r);font-weight:500}
+.fg label{position:relative}
+.tip{position:static;display:inline-flex;vertical-align:-3px;margin-left:6px;color:var(--p);cursor:help}
+.tip svg{width:15px;height:15px}
+.tipb{position:absolute;left:0;top:calc(100% + 4px);width:min(320px,100%);visibility:hidden;background:var(--ink);color:#fff;font-size:12px;font-weight:400;line-height:1.5;border-radius:10px;padding:9px 11px;box-shadow:var(--shh);opacity:0;pointer-events:none;transition:opacity .15s;z-index:40}
+.tipb b{color:#C9C2FF;font-weight:600}
+.tip:hover .tipb,.tip:focus .tipb{opacity:1;visibility:visible}
+.fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 16px}
+.srch{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;flex:1 1 220px;max-width:340px;color:var(--mute2)}
+.srch input{border:0;padding:0;min-height:40px}
+.fbar select{width:auto;min-height:40px;font-size:14px}
+.srt{border:0;background:none;min-height:28px;padding:2px 6px;font-size:12px;color:var(--mute);font-weight:600;border-radius:8px}
+.srt.on{background:var(--ps);color:var(--p)}
+.art{flex:none}
+.mbar{display:none}
+@media(max-width:1200px){.live{display:none}.mbar{position:fixed;left:16px;right:16px;bottom:16px;z-index:25;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 10px 8px 14px;box-shadow:var(--shh)}.mbar>b{font:700 22px var(--hd)}.mbar .mp{flex:1;height:6px;background:var(--ps);border-radius:99px;overflow:hidden}.mbar .mp i{display:block;height:100%;background:var(--gp)}.mbar small{color:var(--mute);font-size:12px}.mbar button{min-height:38px;width:38px;padding:0}.main{padding-bottom:110px}}
+@media(max-width:900px){.mbar{bottom:72px;left:10px;right:10px}.main{padding-bottom:170px}}
+.cmph select{font-weight:600;font-size:14px;min-height:38px;margin-bottom:12px}
+.cmpb{display:flex;gap:12px;align-items:center}.cmpb>div{flex:1;display:grid;gap:6px}.cmpb .gauge{margin:0;flex:none}.cmpb .pill{white-space:normal}
+.cmpt{display:grid;gap:14px;margin-top:12px}
+.cr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center}
+.cn{display:flex;gap:10px;align-items:center;font-size:13px}.cn .chip{width:30px;height:30px;border-radius:9px}.cn .chip svg{width:15px;height:15px}
+.cb{display:grid;gap:4px}.cbr{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:8px;align-items:center}
+.cbr .tr{height:8px;background:var(--bg);border-radius:99px;overflow:hidden}.cbr .tr i{display:block;height:100%;border-radius:99px}
+.cbr b{font:600 13px var(--hd);text-align:right;color:var(--mute)}.cbr b.bst{color:var(--ink)}
+@media(max-width:640px){.cr{grid-template-columns:1fr}}
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.gp{display:flex;gap:12px;align-items:center;background:var(--bg);border-radius:14px;padding:12px 14px}
+.gp>div{flex:1;display:grid;gap:2px}.gp small{font-size:12px;font-weight:600}.gd{font:700 22px var(--hd);color:var(--r)}
+.gfg{animation:gdraw .9s cubic-bezier(.2,.7,.2,1)}@keyframes gdraw{from{stroke-dashoffset:var(--c)}}
+#view>*{animation:fup .28s ease-out}@keyframes fup{from{opacity:0;transform:translateY(6px)}}
+.pick button.f{animation:pop .18s ease-out}@keyframes pop{50%{transform:scale(1.08)}}
+.gh label,.fg label,.dec label{font-size:12.5px}
+input,select,textarea{font-size:15px}
+@media(max-width:640px){input,select,textarea{font-size:16px}.saved{display:none}}
+@media print{.side,.tools,.toast,.ov,.mbar,#b-exp{display:none!important}.app{display:block}body{background:#fff}.main{padding:0}.card,.sw,.rban,.call{break-inside:avoid;box-shadow:none}#view>*{animation:none}}
+.ov{position:fixed;inset:0;background:rgba(30,41,59,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
+.ov.open{display:flex}
+.dlg{background:#fff;border-radius:20px;max-width:980px;width:100%;padding:24px;box-shadow:var(--shh)}
+.dlg h2{font-size:20px;margin-bottom:10px}
+.dlg textarea{min-height:240px;font:12.5px/1.5 ui-monospace,Menlo,monospace;background:var(--bg)}
+.dlg .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.dlg .msg{color:var(--mute);font-size:13px;margin-top:8px;min-height:18px}
+.dlg img{width:100%;border-radius:12px;display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.on{opacity:1}
+</style>
+<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ================= framework content ================= */
+const SECS=[
+{id:'s1',w:{lic:10,comp:10},en:['Product snapshot','Snapshot','Who made it, where it stands, what the live numbers say, and whether the concept and IP carry weight in SEA.'],vi:['Tổng quan sản phẩm','Tổng quan','Ai làm, đang ở giai đoạn nào, số liệu thật ra sao, và concept cùng IP có sức hút ở SEA không.'],
+facts:[['dev','Developer / studio'],['origin','Origin market','select',['','Korea','China','Japan','Taiwan','Vietnam','SEA','West','Other']],['genre','Genre and sub-genre'],['platform','Platform','select',['','Mobile','Mobile + PC','PC','Console','Cross-platform']],['stage','Stage','select',['','Teaser / pre-registration','CBT','Soft launch','Live in origin market','Global live']],['launch','Launch date and markets'],['ip','IP source','select',['','Original IP','Licensed IP','Sequel / spin-off']],['comps','Reference titles (closest comps)'],['subcagr','Sub-genre size and growth in SEA (Sensor Tower)','area'],['kpi_ret','D1 / D7 retention'],['kpi_npu','D7 NPU / payer conversion'],['kpi_trend','Downloads and revenue trend (weekly or M1 to M3)','area'],['kpi_ccu','Peak CCU / chart rank at origin'],['sources','Sources and links','area']],
+crit:[
+{id:'c11',en:['IP and brand pull in SEA','Will SEA players recognise or care about the name?','Unknown IP, no fan base in SEA.','Some awareness via genre or origin market buzz.','Recognised IP with a proven SEA fan base.'],vi:['Sức hút IP tại SEA','Người chơi SEA có biết hoặc quan tâm tới cái tên này không?','IP lạ, chưa có fan ở SEA.','Có chút nhận diện nhờ thể loại hoặc độ hot ở thị trường gốc.','IP được biết đến, đã có fan base thật ở SEA.']},
+{id:'c12',en:['Concept hook','Can the game be pitched in one line?','Hard to pitch, looks like many others.','Clear genre pitch with a small twist.','One-line hook that sells itself in a 15s ad.'],vi:['Concept hook','Có pitch được game trong một câu không?','Khó pitch, trông giống nhiều game khác.','Pitch rõ theo thể loại, có chút điểm mới.','Hook một câu tự bán được trong ad 15 giây.']},
+{id:'c13',en:['Genre timing in SEA','Is demand for this genre growing in the target markets?','Genre saturated or declining in SEA.','Stable demand, crowded top 20.','Rising genre with a clear gap in SEA charts.'],vi:['Thời điểm thể loại tại SEA','Nhu cầu thể loại này ở thị trường mục tiêu có đang tăng không?','Thể loại bão hòa hoặc đang đi xuống ở SEA.','Nhu cầu ổn định, top 20 đông đúc.','Thể loại đang lên, còn khoảng trống rõ trên chart SEA.']},
+{id:'c14',nw:1,en:['Proven performance','What do soft launch or origin market numbers say, against genre norms?','No live data, or clearly weak retention and charts.','Data near genre norm (e.g. D7 around 15 to 18% for mid-core).','Strong data: retention above norm, top grossing at origin, healthy payer conversion.'],vi:['Hiệu quả đã được chứng minh','Số liệu soft launch hoặc thị trường gốc nói gì, so với chuẩn thể loại?','Chưa có data live, hoặc retention và chart yếu rõ ràng.','Data ngang chuẩn thể loại (ví dụ D7 khoảng 15 đến 18% với mid-core).','Data mạnh: retention trên chuẩn, top grossing ở thị trường gốc, tỷ lệ payer tốt.']}]},
+{id:'s2',w:{lic:25,comp:30},en:['Gameplay','Gameplay','Broken into sub-components so the core loop, combat, progression and retention drivers are scored separately.'],vi:['Gameplay','Gameplay','Tách thành từng phần để chấm riêng core loop, combat, progression và các yếu tố giữ chân.'],
+facts:[['loop','Core loop in one line (action, reward, upgrade, repeat)','area'],['session','Typical session length'],['auto','Auto-play','select',['','Full auto','Partial auto','Manual only']],['wall','Time to first progression wall'],['churn','Early churn point (e.g. bored after 30 min)'],['modes','Main modes (PvE, PvP, guild, endgame)','area'],['controls','Control scheme','select',['','Touch only','Touch + gamepad','Mouse and keyboard','Mixed']]],
+crit:[
+{id:'g1',red:1,en:['Core loop','Does every session end with a reason to come back?','Loop unclear, rewards feel flat after 30 minutes.','Clear loop, but repetitive by day 3.','Tight loop, each session sets up the next.'],vi:['Core loop','Mỗi session có kết thúc bằng một lý do để quay lại không?','Loop mờ, phần thưởng nhạt sau 30 phút.','Loop rõ nhưng lặp lại từ ngày 3.','Loop chặt, session này tạo lý do cho session sau.']},
+{id:'g2',en:['Combat / core mechanic','Depth, build choice and skill expression on mobile.','Shallow, no skill or build choice.','Some build choice, light skill expression.','Deep builds and skill expression, readable on a phone.'],vi:['Combat / cơ chế cốt lõi','Độ sâu, lựa chọn build và kỹ năng trên mobile.','Nông, không có lựa chọn build hay kỹ năng.','Có lựa chọn build, kỹ năng ở mức nhẹ.','Build sâu, thể hiện kỹ năng, vẫn dễ đọc trên điện thoại.']},
+{id:'g3',en:['Progression','Pace, walls and number of growth lines.','Hard walls early or no visible growth.','Steady pace, walls around mid game.','Several growth lines, walls feel like goals not blocks.'],vi:['Progression','Nhịp phát triển, các bức tường và số hướng phát triển.','Tường cứng từ sớm hoặc không thấy mình mạnh lên.','Nhịp đều, tường khoảng mid game.','Nhiều hướng phát triển, tường giống mục tiêu chứ không phải rào chắn.']},
+{id:'g4',en:['FTUE and onboarding','First 5 minutes to first day: the D1 driver.','Confusing, text heavy, high D1 drop risk.','Works, but slow or too long.','Fun in the first 5 minutes, systems unlock at the right time.'],vi:['FTUE và onboarding','5 phút đầu đến ngày đầu: yếu tố quyết định D1.','Rối, nhiều chữ, rủi ro rớt D1 cao.','Ổn nhưng chậm hoặc quá dài.','Vui ngay 5 phút đầu, tính năng mở đúng lúc.']},
+{id:'g5',en:['Social and guild','Do other players give reasons to log in and spend?','Single player in practice.','Guild exists, few shared goals.','Guild and friends drive daily play and spending.'],vi:['Social và guild','Người chơi khác có tạo lý do để login và chi tiêu không?','Thực tế là chơi một mình.','Có guild nhưng ít mục tiêu chung.','Guild và bạn bè kéo daily play và chi tiêu.']},
+{id:'g6',en:['PvP and competition','Formats, matchmaking and event potential.','None, or matchmaking is broken.','PvP exists, power gap dominates.','Fair formats plus a top-end arena, good for events.'],vi:['PvP và cạnh tranh','Format, matchmaking và tiềm năng làm event.','Không có, hoặc matchmaking hỏng.','Có PvP nhưng chênh lệch lực chiến quyết định tất cả.','Format công bằng cộng đấu trường top-end, hợp làm event.']},
+{id:'g7',en:['Content depth and endgame','How long until max-level players run out of things to do?','Runs out within weeks.','2 to 3 months at origin pace.','Long endgame with repeatable modes and seasons.'],vi:['Độ sâu nội dung và endgame','Bao lâu thì người chơi max level hết việc để làm?','Hết nội dung trong vài tuần.','2 đến 3 tháng theo nhịp thị trường gốc.','Endgame dài, có mode chơi lặp lại và season.']},
+{id:'g8',en:['Mobile session fit','Can dailies be done on a commute?','Long forced sessions, no auto or quick mode.','Mixed, some daily chores feel heavy.','Short sessions work, dailies done in 10 to 15 minutes.'],vi:['Phù hợp session mobile','Có làm daily trong lúc đi xe được không?','Session dài bắt buộc, không có auto hay chế độ nhanh.','Lẫn lộn, vài daily còn nặng.','Session ngắn vẫn ổn, daily xong trong 10 đến 15 phút.']},
+{id:'g9',nw:1,en:['Combat clarity','Can players tell what hit them and why they lost?','Chaotic fights, unclear damage source and cause of death.','Readable 1v1, messy in big fights.','Clear hit feedback, kill info and skill effects at every scale.'],vi:['Combat clarity','Người chơi có biết mình bị gì đánh và vì sao thua không?','Giao tranh rối, không rõ nguồn sát thương và lý do chết.','Dễ đọc khi 1v1, rối khi đánh đông.','Hit feedback, kill info và hiệu ứng skill rõ ở mọi quy mô.']},
+{id:'g10',nw:1,en:['Replayability and mode variety','Does match 20 still feel different from match 2?','One mode, matches feel the same, early lead snowballs.','A few modes, some variety.','Rotating modes, comeback moments, solo and squad both fun.'],vi:['Replayability và mode variety','Trận thứ 20 có còn khác trận thứ 2 không?','Một mode, các trận giống nhau, dẫn trước sớm là thắng.','Vài mode, có chút đa dạng.','Mode xoay vòng, có cú lật kèo, solo và squad đều vui.']}]},
+{id:'s3',w:{lic:20,comp:25},en:['Monetization','Monetization','Whether spend is layered from first purchase to whale, deep enough to last, and priced for SEA wallets.'],vi:['Monetization','Monetization','Chi tiêu có được xếp tầng từ lần nạp đầu đến whale không, đủ sâu để kéo dài không, và giá có hợp ví người chơi SEA không.'],
+facts:[['model','Business model','select',['','IAP','Hybrid IAP + IAA','IAA','Premium']],['levers','Main levers (gacha, VIP, battle pass, monthly card, skins, growth fund)','area'],['price','Price point range (USD)'],['rates','Gacha rates','select',['','Disclosed','Partly disclosed','Not disclosed','No gacha']],['rev','Revenue estimate (Sensor Tower or partner data)'],['rpd','RPD or ARPPU at origin / by market','area'],['iaa','IAA: opt-in rate, placements, who controls ad config','area']],
+crit:[
+{id:'m1',en:['Payer funnel layering','Is there a ladder from 1 USD to whale tiers?','One big pack, no ladder.','First purchase and mid packs, thin top end.','Clear ladder from 1 USD to whale tiers.'],vi:['Phân tầng payer','Có thang giá từ 1 USD lên tới whale không?','Một gói lớn, không có thang.','Có first purchase và gói tầm trung, đỉnh mỏng.','Thang rõ từ 1 USD tới các tầng whale.']},
+{id:'m2',en:['Spend sink depth','How long before top spenders cap out?','Whales cap out within weeks.','Sinks last a few months.','Long-tail sinks that do not break balance.'],vi:['Độ sâu sink','Bao lâu thì top spender chạm trần?','Whale chạm trần trong vài tuần.','Sink đủ vài tháng.','Sink dài hạn mà không phá cân bằng.']},
+{id:'m3',en:['P2W perception','How do free players feel about the pay gap?','Pay gap decides every mode, toxic reviews.','Gap is visible, F2P can compete in some modes.','Spend buys speed or style, F2P players stay.'],vi:['Cảm nhận P2W','Người chơi free nghĩ gì về khoảng cách do nạp?','Nạp quyết định mọi mode, review tiêu cực.','Khoảng cách thấy rõ, F2P vẫn cạnh tranh được ở vài mode.','Nạp để nhanh hơn hoặc đẹp hơn, người chơi F2P vẫn ở lại.']},
+{id:'m4',en:['SEA price fit','Entry price and local pack fit.','Price points too high, no low tier.','Needs some repacking for SEA.','Low entry points and local packs already supported.'],vi:['Giá hợp SEA','Giá vào cửa và gói local.','Giá quá cao, không có tầng thấp.','Cần đóng gói lại một phần cho SEA.','Có giá vào cửa thấp và gói local sẵn.']},
+{id:'m5',en:['Economy controls','Can rates, shops and packs be tuned server side?','Developer cannot adjust drops or shop.','Some server-side config.','Full backend config for shops, rates and packs.'],vi:['Kiểm soát economy','Rate, shop và gói có chỉnh server-side được không?','Dev không chỉnh được drop hay shop.','Có một phần config server-side.','Config đầy đủ shop, rate và gói từ backend.']},
+{id:'m6',nw:1,en:['IAA design (if hybrid)','Do rewarded ads add value without cannibalising IAP?','Interstitial pressure, ads gate progress.','Rewarded only, some friction.','High rewarded opt-in, placement and caps controlled by publisher.'],vi:['Thiết kế IAA (nếu hybrid)','Rewarded ads có tăng giá trị mà không ăn vào IAP không?','Có interstitial, ads chặn tiến độ.','Chỉ rewarded, còn chút khó chịu.','Opt-in rewarded cao, vị trí và giới hạn do publisher kiểm soát.']}]},
+{id:'s4',w:{lic:15,comp:20},en:['LiveOps readiness','LiveOps','How much the publisher can run the game: events, servers, tools, SDK, and the developer behind it.'],vi:['Khả năng LiveOps','LiveOps','Publisher tự vận hành được bao nhiêu: event, server, tool, SDK, và developer phía sau.'],
+facts:[['evcad','Event cadence at origin'],['upd','Major update cadence'],['server','Server model','select',['','Single global server','Multi-server with merge','Region servers','Unknown']],['gm','GM tool access for publisher','select',['','Full','Partial','None','Unknown']],['runway','Content ready ahead (months)'],['loc','Localization handled by','select',['','Developer','Publisher','Shared','Unknown']],['sdk','Account binding and payment SDK (local payment, guest to linked account)','area']],
+crit:[
+{id:'l1',red:1,en:['Event system flexibility','Can new events go live without a client update?','Every event needs a client update.','Template events by config, new types need the developer.','Rich templates, fully configurable by the publisher.'],vi:['Linh hoạt hệ thống event','Ra event mới có cần update client không?','Event nào cũng cần update client.','Event theo template bằng config, loại mới cần dev.','Template phong phú, publisher tự config hoàn toàn.']},
+{id:'l2',en:['Content runway','How much finished content is ready beyond launch?','Under 3 months ready.','3 to 6 months ready.','Over 6 months plus a clear roadmap.'],vi:['Content runway','Bao nhiêu nội dung đã làm xong sau launch?','Dưới 3 tháng.','3 đến 6 tháng.','Trên 6 tháng kèm roadmap rõ.']},
+{id:'l3',en:['GM and backend tools','What can the ops team do without a dev ticket?','No access, everything via developer ticket.','Basic tools: mail, items, bans.','Full dashboard: config, data, mail, server ops.'],vi:['GM và backend tool','Team ops làm được gì mà không cần ticket cho dev?','Không có quyền, mọi thứ qua ticket.','Tool cơ bản: mail, item, ban.','Dashboard đầy đủ: config, data, mail, vận hành server.']},
+{id:'l4',en:['Server and lifecycle control','New server, merge and economy control over time.','No new server or merge plan.','Merge possible, but slow.','New server and merge flows proven at origin.'],vi:['Kiểm soát server và vòng đời','Mở server mới, gộp server, kiểm soát economy theo thời gian.','Không có kế hoạch server mới hay gộp server.','Gộp được nhưng chậm.','Quy trình server mới và gộp server đã chạy ổn ở thị trường gốc.']},
+{id:'l5',red:1,en:['Developer cooperation','Speed and openness to SEA-specific work.','Slow replies, no custom work for SEA.','Responsive, limited custom work.','Fast, dedicated team, open to SEA content.'],vi:['Hợp tác của developer','Tốc độ và độ cởi mở với nội dung riêng cho SEA.','Phản hồi chậm, không làm custom cho SEA.','Phản hồi tốt, custom hạn chế.','Nhanh, có team riêng, sẵn sàng làm nội dung SEA.']},
+{id:'l6',nw:1,en:['CCU dependency (5 = low)','Does the game need a crowd online to be fun?','Core mode needs high live CCU; empty servers kill it.','Needs healthy servers; merges can fix it.','Fun at any population (PvE, async, bots).'],vi:['Phụ thuộc CCU (5 = ít phụ thuộc)','Game có cần đông người online mới vui không?','Mode cốt lõi cần CCU lớn, server vắng là chết.','Cần server khỏe, gộp server cứu được.','Vui ở mọi mức dân số (PvE, async, bot).']}]},
+{id:'s5',w:{lic:10,comp:10},en:['Art, story and tech','Art & tech','Whether the visuals and world pull SEA players, and whether the build runs on the devices, networks and platforms they actually use.'],vi:['Hình ảnh, cốt truyện và kỹ thuật','Art & tech','Hình ảnh và thế giới có hút người chơi SEA không, và bản build có chạy được trên thiết bị, mạng và nền tảng người chơi đang dùng không.'],
+facts:[['art','Art style'],['theme','Theme and story'],['engine','Engine'],['size','Install size'],['spec','Minimum device spec'],['crash','Crashes or lag observed'],['pc','PC client','select',['','Yes','Planned','No']]],
+crit:[
+{id:'t1',en:['Art appeal in SEA','Does it stand out in store pages and ads?','Style mismatched with SEA taste.','Fine for core fans of the genre.','Stands out in store and ads across SEA.'],vi:['Sức hút hình ảnh tại SEA','Có nổi bật trên store và ad không?','Phong cách lệch gu SEA.','Ổn với fan của thể loại.','Nổi bật trên store và ad khắp SEA.']},
+{id:'t2',en:['Low-end performance','Mid and low-end Android is the bulk of PH and ID.','Lags on mid-range Android.','Playable on mid-range with low settings.','Smooth on low-end devices common in PH and ID.'],vi:['Hiệu năng máy yếu','Android tầm trung và thấp là phần lớn ở PH và ID.','Lag trên Android tầm trung.','Chơi được trên máy tầm trung với setting thấp.','Mượt trên máy yếu phổ biến ở PH và ID.']},
+{id:'t3',red:1,en:['Stability','Crash rate, server stability, blocker bugs.','Frequent crashes or server issues.','Minor bugs, no blockers.','Stable build, clean test or live record.'],vi:['Độ ổn định','Crash, server, bug chặn.','Crash hoặc lỗi server thường xuyên.','Bug nhỏ, không có bug chặn.','Build ổn định, lịch sử test hoặc live sạch.']},
+{id:'t4',en:['Size and network tolerance','Download size and play on weak 4G.','Over 4 GB, breaks on a weak network.','2 to 4 GB, needs stable 4G.','Under 2 GB, handles weak networks well.'],vi:['Dung lượng và chịu mạng yếu','Dung lượng tải và chơi bằng 4G yếu.','Trên 4 GB, vỡ khi mạng yếu.','2 đến 4 GB, cần 4G ổn định.','Dưới 2 GB, chịu mạng yếu tốt.']},
+{id:'t5',nw:1,en:['Story and world','Are the theme and world a selling point?','Generic setting, story gets skipped.','Clear setting, story is fine.','Distinct world and theme that work as a USP.'],vi:['Cốt truyện và thế giới','Theme và thế giới có phải điểm bán hàng không?','Bối cảnh chung chung, cốt truyện bị skip.','Bối cảnh rõ, cốt truyện ổn.','Thế giới và theme riêng biệt, là USP.']},
+{id:'t6',nw:1,en:['PC / cross-platform','Is a PC client ready at launch? Near mandatory for MMOs in SEA.','Mobile only, no PC plan though the genre needs it.','PC planned or emulator friendly.','Native PC client with cross-progress at launch.'],vi:['PC / cross-platform','PC client có sẵn khi launch không? Với MMO ở SEA gần như bắt buộc.','Chỉ mobile, không có kế hoạch PC dù thể loại cần.','PC đã lên kế hoạch hoặc chạy giả lập tốt.','PC client native, chung tiến trình ngay từ launch.']}]},
+{id:'s6',w:{lic:10,comp:5},en:['SEA market fit','Market fit','Culture, competition, UA outlook, market tiers and regulation in TH, PH, ID, VN and the rest of SEA.'],vi:['Độ phù hợp thị trường SEA','Market fit','Văn hóa, đối thủ, UA, phân tầng thị trường và pháp lý ở TH, PH, ID, VN và phần còn lại của SEA.'],
+facts:[['mkts','Priority markets (TH, PH, ID, VN, MY, SG)'],['tiers','Market tier plan (revenue, volume, premium markets)','area'],['segs','Target segments (hardcore, midcore, casual)','area'],['comp','Direct competitors (same core gameplay)','area'],['comp2','Indirect competitors (audience overlap)'],['comp3','Adjacent threats (time and wallet)'],['choose','Reason to choose / switch to this game','area'],['bench','Comparable title performance in SEA'],['ecpi','Expected eCPI and break-even day by market','area'],['culture','Cultural or sensitivity notes','area'],['reg','Regulatory notes (VN licence, ID PSE / IGRS, gacha rules)','area'],['ua','Likely UA channels']],
+crit:[
+{id:'k1',en:['Culture fit','Theme, characters and tone for local players.','Theme or content clashes with local norms.','Neutral, needs light localization.','Strong fit, easy to add local content.'],vi:['Phù hợp văn hóa','Theme, nhân vật và tone với người chơi local.','Theme hoặc nội dung đụng chuẩn mực local.','Trung tính, cần localize nhẹ.','Rất hợp, dễ thêm nội dung local.']},
+{id:'k2',en:['Competitive white space','How strong is the incumbent in the same niche?','A market leader dominates the same niche.','Crowded, but room for a strong entry.','Clear gap, no strong local competitor.'],vi:['Khoảng trống cạnh tranh','Đối thủ dẫn đầu trong cùng ngách mạnh tới đâu?','Ông lớn thống trị đúng ngách đó.','Đông nhưng còn chỗ cho game mạnh.','Khoảng trống rõ, không có đối thủ local mạnh.']},
+{id:'k3',en:['UA efficiency outlook','Expected CPI and creative angles.','High CPI genre, weak creative angle.','Average CPI, decent creative angles.','Low CPI potential, strong ad hooks.'],vi:['Triển vọng hiệu quả UA','CPI kỳ vọng và góc creative.','Thể loại CPI cao, góc creative yếu.','CPI trung bình, góc creative ổn.','Tiềm năng CPI thấp, hook quảng cáo mạnh.']},
+{id:'k4',en:['Community and KOL potential','Streamable moments and social buzz.','Little to talk about or stream.','Some streamable moments.','Built for streamers, guild wars and social buzz.'],vi:['Tiềm năng community và KOL','Khoảnh khắc đáng stream và độ lan truyền.','Ít thứ để bàn hay stream.','Có vài khoảnh khắc stream được.','Sinh ra để stream, guild war, buzz mạng xã hội.']},
+{id:'k5',red:1,en:['Regulatory risk (5 = low risk)','Path to launch in every priority market.','Likely blocked, or heavy changes needed.','Some changes for gacha or content rules.','Clear path in all priority markets.'],vi:['Rủi ro pháp lý (5 = rủi ro thấp)','Đường launch ở mọi thị trường ưu tiên.','Dễ bị chặn hoặc phải sửa nhiều.','Cần chỉnh theo luật gacha hoặc nội dung.','Đường đi rõ ở mọi thị trường ưu tiên.']},
+{id:'k6',nw:1,en:['Reason to switch','Why would players leave the incumbent for this?','No clear reason beyond being new.','One clear reason (theme, platform, art).','Several strong reasons that are hard to copy.'],vi:['Lý do chuyển game','Vì sao người chơi bỏ game đang chơi để sang game này?','Không có lý do rõ ngoài việc là game mới.','Có một lý do rõ (theme, nền tảng, art).','Nhiều lý do mạnh, khó bắt chước.']}]},
+{id:'s7',w:{lic:10,comp:0},en:['Business and licensing','Business','Deal terms against expected revenue, the partner on the other side, and IP risk. Not scored in competitive mode.'],vi:['Kinh doanh và license','Business','Điều khoản deal so với doanh thu kỳ vọng, đối tác phía bên kia và rủi ro IP. Không chấm ở mode Competitive.'],
+facts:[['terr','Territories offered'],['fee','License fee'],['mg','Minimum guarantee'],['share','Revenue share'],['term','Term and exclusivity'],['bidders','Other publishers in talks'],['health','Developer financial health'],['proj','3-year projection (installs, revenue)','area']],
+crit:[
+{id:'b1',en:['Deal economics','Payback on fee and MG in the base case.','Payback needs best-case revenue.','Payback in base case within 18 to 24 months.','Payback in base case within 12 months.'],vi:['Kinh tế deal','Hoàn vốn license fee và MG ở base case.','Chỉ hoàn vốn nếu doanh thu best case.','Hoàn vốn base case trong 18 đến 24 tháng.','Hoàn vốn base case trong 12 tháng.']},
+{id:'b2',en:['Partner reliability','Track record of the developer in live service.','New studio, no live track record.','Some live titles, mixed record.','Proven live service partner with a stable team.'],vi:['Độ tin cậy đối tác','Lịch sử vận hành live của developer.','Studio mới, chưa có game live.','Có vài game live, kết quả lẫn lộn.','Đối tác live service đã chứng minh, team ổn định.']},
+{id:'b3',en:['Exclusivity and edge','Protection from competing publishers.','Non-exclusive or short term.','Exclusive, standard term.','Exclusive, long term, first look at future titles.'],vi:['Độc quyền và lợi thế','Bảo vệ khỏi publisher đối thủ.','Không độc quyền hoặc thời hạn ngắn.','Độc quyền, thời hạn tiêu chuẩn.','Độc quyền dài hạn, quyền xem trước game tương lai.']},
+{id:'b4',en:['Launch risk profile','How many unknowns stand between signing and launch?','Many unknowns, build not ready.','Known risks with clear fixes.','Low risk, proven at origin.'],vi:['Rủi ro launch','Còn bao nhiêu ẩn số giữa ký và launch?','Nhiều ẩn số, build chưa sẵn sàng.','Rủi ro đã biết, có cách xử lý.','Rủi ro thấp, đã chứng minh ở thị trường gốc.']},
+{id:'b5',nw:1,en:['Data transparency','How much data does the developer share?','Shares little data.','Shares headline KPIs.','Full retention, IAP, IAA and economy data upfront.'],vi:['Minh bạch dữ liệu','Developer chia sẻ bao nhiêu data?','Chia sẻ rất ít.','Chia sẻ KPI chính.','Chia sẻ đủ retention, IAP, IAA và economy ngay từ đầu.']},
+{id:'b6',nw:1,red:1,en:['IP and copyright risk (5 = low)','Any risk of an IP dispute or takedown?','Clear risk of IP dispute or takedown.','Some similarity risk, needs legal review.','Clean IP chain, no known disputes.'],vi:['Rủi ro IP và bản quyền (5 = thấp)','Có nguy cơ tranh chấp IP hoặc bị gỡ không?','Rủi ro tranh chấp IP hoặc bị gỡ rõ ràng.','Có điểm giống, cần legal review.','Chuỗi IP sạch, không có tranh chấp.']}]}
+];
+const FV={dev:'Developer / studio',origin:'Thị trường gốc',genre:'Thể loại và sub-genre',platform:'Nền tảng',stage:'Giai đoạn',launch:'Ngày ra mắt và thị trường',ip:'Nguồn IP',comps:'Game tham chiếu gần nhất',subcagr:'Quy mô và tăng trưởng sub-genre tại SEA (Sensor Tower)',kpi_ret:'Retention D1 / D7',kpi_npu:'D7 NPU / tỷ lệ payer',kpi_trend:'Xu hướng download và doanh thu (theo tuần hoặc M1 đến M3)',kpi_ccu:'Peak CCU / thứ hạng chart ở thị trường gốc',sources:'Nguồn và link',
+loop:'Core loop trong một câu (hành động, phần thưởng, nâng cấp, lặp lại)',session:'Độ dài session thường gặp',auto:'Auto-play',wall:'Thời gian tới bức tường progression đầu tiên',churn:'Điểm churn sớm (ví dụ chán sau 30 phút)',modes:'Mode chính (PvE, PvP, guild, endgame)',controls:'Điều khiển',
+model:'Mô hình kinh doanh',levers:'Đòn bẩy chính (gacha, VIP, battle pass, thẻ tháng, skin, growth fund)',price:'Dải giá (USD)',rates:'Tỷ lệ gacha',rev:'Doanh thu ước tính (Sensor Tower hoặc data partner)',rpd:'RPD hoặc ARPPU ở thị trường gốc / theo market',iaa:'IAA: tỷ lệ opt-in, vị trí đặt ads, ai nắm cấu hình ads',
+evcad:'Nhịp event ở thị trường gốc',upd:'Nhịp update lớn',server:'Mô hình server',gm:'Quyền GM tool cho publisher',runway:'Nội dung làm sẵn (tháng)',loc:'Ai làm localization',sdk:'Account binding và payment SDK (thanh toán local, guest sang tài khoản liên kết)',
+art:'Phong cách hình ảnh',theme:'Theme và cốt truyện',engine:'Engine',size:'Dung lượng cài đặt',spec:'Cấu hình tối thiểu',crash:'Crash hoặc lag ghi nhận',pc:'PC client',
+mkts:'Thị trường ưu tiên (TH, PH, ID, VN, MY, SG)',tiers:'Phân tầng thị trường (doanh thu, volume, premium)',segs:'Nhóm người chơi mục tiêu (hardcore, midcore, casual)',comp:'Đối thủ trực tiếp (cùng core gameplay)',comp2:'Đối thủ gián tiếp (trùng tệp người chơi)',comp3:'Mối đe dọa lân cận (giành thời gian và ví)',choose:'Lý do chọn / chuyển sang game này',bench:'Hiệu quả của game tương tự tại SEA',ecpi:'eCPI kỳ vọng và ngày hòa vốn theo market',culture:'Ghi chú văn hóa hoặc nhạy cảm',reg:'Ghi chú pháp lý (giấy phép VN, PSE / IGRS ở ID, luật gacha)',ua:'Kênh UA dự kiến',
+terr:'Lãnh thổ được chào',fee:'License fee',mg:'Minimum guarantee',share:'Revenue share',term:'Thời hạn và độc quyền',bidders:'Publisher khác đang đàm phán',health:'Sức khỏe tài chính của developer',proj:'Projection 3 năm (install, doanh thu)'};
+const SUMF=[['bright','Strengths','what works and why it matters for SEA','Điểm mạnh','điều gì đang tốt và vì sao quan trọng với SEA'],['concern','Weaknesses','observation, root cause, impact','Điểm yếu','quan sát, nguyên nhân, hệ quả'],['opp','Opportunities','market gaps, timing, VNG strengths','Cơ hội','khoảng trống thị trường, thời điểm, thế mạnh của VNG'],['threat','Threats','competitors, regulation, deal risks','Thách thức','đối thủ, pháp lý, rủi ro deal']];
+const ACTF=[['act_new','Retain new users','FTUE, D1 to D7 hooks','Giữ chân người chơi mới','FTUE, hook D1 đến D7'],['act_mid','Midgame users','progression walls, guild, mid-tier spend','Người chơi midgame','bức tường progression, guild, chi tiêu tầm trung'],['act_max','Max-level users','endgame, ranking, whale content','Người chơi max level','endgame, ranking, nội dung cho whale'],['actions','Asks for the developer','fixes, data, contract terms','Đề nghị với developer','sửa lỗi, data, điều khoản hợp đồng'],['call','Final call','Go, Watch or Pass in your words, plus conditions','Kết luận','Go, Watch hoặc Pass bằng lời của bạn, kèm điều kiện']];
+const QF=[['q1','Is SEA ready for this game?','SEA đã sẵn sàng cho game này chưa?'],['q2','Why should VNG bet on it?','Vì sao VNG nên đặt cược vào game này?'],['q3','What will user acquisition cost?','Chi phí UA khoảng bao nhiêu?'],['q4','How do we keep players and grow revenue?','Giữ người chơi và tăng doanh thu thế nào?'],['q5','What do the projection and deal look like?','Projection và deal ra sao?']];
+const T={en:{title:'Game evaluation framework',intro:'Seven sections, each split into FACT (what is true, with sources) and JUDGEMENT (1 to 5 scores against written anchors). Weights follow the purpose of the review, and the verdict updates as you score.',gameLbl:'Game under review',gamePh:'Game title',purpose:'Purpose',lic:'Licensing',comp:'Competitive',reviewer:'Reviewer',date:'Review date',lib:'Library and compare',new:'New evaluation',copy:'Copy summary',io:'Export / import',copied:'Copied',
+notScored:'Not scored',prov:' (provisional)',scored:(a,b,p)=>`${a} of ${b} criteria scored (${p}%)`,wLic:'Licensing weights',wComp:'Competitive weights',red:'Red flag: ',redIf:'Red flag if 1 or 2',newTag:'new',fact:'FACT',factHint:'objective, with source',judge:'JUDGEMENT',judgeHint:'score 1 to 5 against anchors',evid:'Evidence level',evOpts:['Hands-on build','CBT / test data','Developer deck','Desk research'],weight:(w,a,b)=>`Weight ${w}% | ${a}/${b} scored`,notMode:'Not scored in this mode',select:'Select',evidencePh:'Evidence: ',
+sumT:'Summary and decision',sumWhy:'Section scores, auto-picked strengths and risks, then SWOT, next actions by user group, and the five proposal questions.',pos:'Bright spots (scored 4 or 5)',neg:'Risks and red flags (scored 1 or 2)',none:'None yet',swot:'SWOT',acts:'Next actions by user group',qs:'Proposal questions',qsWhy:'One line each; these become the spine of a proposal deck.',redTag:'red flag',
+guideT:'How to use it',g1h:'FACT before JUDGEMENT',g1p:'Fill the facts first, each with a source (store page, test build, Sensor Tower, developer deck). Facts are what another reviewer would also write down. Judgements are your read of those facts, scored against the anchors so two reviewers land in the same place.',g2h:'Scoring scale',scale:['Clear weakness, blocks success','Below what SEA players expect','Acceptable, on par with genre','Better than most competitors','A reason to pick this game'],g2p:'Leave a criterion empty if you have no evidence. Empty criteria do not count toward the score but lower completion.',g3h:'Verdict rules',rules:['<b>Go</b> 70 and above','<b>Watch</b> 55 to 69 (follow the next build or test)','<b>Pass</b> below 55','Any red-flag criterion scored 1 or 2 caps the verdict at Watch.','Under 50% completion the verdict shows as provisional.'],g3p:'Competitive mode uses Strong, Partial and Weak benchmark instead, and drops the business section.',thS:'Section',thL:'Licensing weight',thC:'Competitive weight',thK:'Criteria',
+libT:'Library and compare',libWhy:'Past GSSEA research comes preloaded; your own evaluations save in this browser. Compare scores per section to rank the pipeline.',thG:'Game',thSc:'Score',thV:'Verdict',open:'Open',del:'Delete',reset:'Reset',sure:'Confirm',close:'Close',past:'past research',edited:'edited',libEmpty:'Nothing saved yet.',
+ioT:'Export / import',ioWhy:'Copy the JSON to send an evaluation to a teammate or keep a backup. Paste JSON below and press Import to add evaluations to your library.',copyJson:'Copy JSON',all:'Show whole library',imp:'Import pasted JSON',blocked:'Copy blocked here. Select the text and copy it manually.',shown:n=>`${n} evaluations shown.`,imported:n=>`Imported ${n} evaluation(s). Open them from the library.`,noneFound:'No evaluations found in that JSON.',badJson:'That text is not valid JSON.',sumCopyT:'Summary',
+lv:['Blocker','Below par','On par','Strong','Standout'],secOf:i=>`Section ${i} of 7`,seed:s=>`Past research: ${s}. Facts come from the document; scores are Tú's reading of it against this rubric. Adjust anything you disagree with.`,verd:['Go','Watch','Pass'],bench:['Strong benchmark','Partial benchmark','Weak benchmark']},
+vi:{title:'Khung đánh giá game',intro:'Bảy section, mỗi section chia hai phần: FACT (dữ kiện khách quan, có nguồn) và JUDGEMENT (chấm 1 đến 5 theo mô tả mức điểm). Trọng số theo mục đích review, verdict cập nhật ngay khi chấm.',gameLbl:'Game đang đánh giá',gamePh:'Tên game',purpose:'Mục đích',lic:'Licensing',comp:'Competitive',reviewer:'Người review',date:'Ngày review',lib:'Thư viện và so sánh',new:'Đánh giá mới',copy:'Copy tóm tắt',io:'Export / import',copied:'Đã copy',
+notScored:'Chưa chấm',prov:' (tạm tính)',scored:(a,b,p)=>`Đã chấm ${a}/${b} tiêu chí (${p}%)`,wLic:'Trọng số Licensing',wComp:'Trọng số Competitive',red:'Red flag: ',redIf:'Red flag nếu 1 hoặc 2',newTag:'mới',fact:'FACT',factHint:'khách quan, có nguồn',judge:'JUDGEMENT',judgeHint:'chấm 1 đến 5 theo mô tả',evid:'Mức bằng chứng',evOpts:['Chơi trực tiếp','Data CBT / test','Deck của developer','Desk research'],weight:(w,a,b)=>`Trọng số ${w}% | đã chấm ${a}/${b}`,notMode:'Không chấm ở mode này',select:'Chọn',evidencePh:'Bằng chứng: ',
+sumT:'Tóm tắt và kết luận',sumWhy:'Điểm từng section, điểm mạnh và rủi ro được lọc tự động, sau đó là SWOT, next actions theo nhóm user và năm câu hỏi proposal.',pos:'Điểm sáng (chấm 4 hoặc 5)',neg:'Rủi ro và red flag (chấm 1 hoặc 2)',none:'Chưa có',swot:'SWOT',acts:'Next actions theo nhóm user',qs:'Câu hỏi proposal',qsWhy:'Mỗi câu một dòng; đây sẽ là xương sống của deck proposal.',redTag:'red flag',
+guideT:'Cách dùng',g1h:'FACT trước, JUDGEMENT sau',g1p:'Điền dữ kiện trước, mỗi ý kèm nguồn (store, build test, Sensor Tower, deck của dev). FACT là thứ reviewer khác cũng sẽ ghi giống vậy. JUDGEMENT là cách bạn đọc các dữ kiện đó, chấm theo mô tả mức điểm để hai reviewer ra cùng một kết quả.',g2h:'Thang điểm',scale:['Điểm yếu rõ, cản thành công','Dưới kỳ vọng người chơi SEA','Chấp nhận được, ngang thể loại','Tốt hơn đa số đối thủ','Là lý do để chọn game này'],g2p:'Bỏ trống tiêu chí nếu chưa có bằng chứng. Tiêu chí trống không tính vào điểm nhưng làm giảm độ hoàn thành.',g3h:'Quy tắc verdict',rules:['<b>Go</b> từ 70 điểm','<b>Watch</b> từ 55 đến 69 (theo dõi build hoặc đợt test tiếp)','<b>Pass</b> dưới 55','Tiêu chí red flag nào bị 1 hoặc 2 điểm thì verdict tối đa là Watch.','Dưới 50% hoàn thành thì verdict chỉ là tạm tính.'],g3p:'Mode Competitive dùng Benchmark mạnh, một phần và yếu, và bỏ section Business.',thS:'Section',thL:'Trọng số Licensing',thC:'Trọng số Competitive',thK:'Tiêu chí',
+libT:'Thư viện và so sánh',libWhy:'Các research GSSEA trước đây đã có sẵn; đánh giá của bạn được lưu trên trình duyệt này. So sánh điểm từng section để xếp hạng pipeline.',thG:'Game',thSc:'Điểm',thV:'Verdict',open:'Mở',del:'Xóa',reset:'Khôi phục',sure:'Xác nhận',close:'Đóng',past:'research cũ',edited:'đã sửa',libEmpty:'Chưa có gì được lưu.',
+ioT:'Export / import',ioWhy:'Copy JSON để gửi cho đồng nghiệp hoặc lưu backup. Dán JSON vào ô dưới rồi bấm Import để thêm vào thư viện.',copyJson:'Copy JSON',all:'Hiện cả thư viện',imp:'Import JSON đã dán',blocked:'Không copy được ở đây. Hãy bôi đen và copy thủ công.',shown:n=>`Đang hiện ${n} đánh giá.`,imported:n=>`Đã import ${n} đánh giá. Mở trong thư viện.`,noneFound:'Không tìm thấy đánh giá nào trong JSON.',badJson:'Nội dung không phải JSON hợp lệ.',sumCopyT:'Tóm tắt',
+lv:['Cản trở','Dưới chuẩn','Ngang chuẩn','Mạnh','Nổi bật'],secOf:i=>`Section ${i}/7`,seed:s=>`Research cũ: ${s}. FACT lấy từ tài liệu gốc; điểm là cách Tú đọc tài liệu theo rubric này. Anh chỉnh lại chỗ nào thấy chưa đúng.`,verd:['Go','Watch','Pass'],bench:['Benchmark mạnh','Benchmark một phần','Benchmark yếu']}};
+
+/* ================= past research (seeded) ================= */
+const SEED=[
+{id:'seed-oh',title:'Overgeared Hero',reviewer:'GSSEA',mode:'lic',source:'Overgeared Hero: GSSEA New Game Proposal',img:'img/oh.jpg',logo:'img/logo-oh.jpg',
+facts:{dev:'5minlab (Krafton)',origin:'Korea',genre:'Roguelike ARPG: backpack arrange + merge + auto-battle',platform:'Mobile',stage:'Soft launch',launch:'SEA6 soft launch, 9 weeks of data',ip:'Original IP',comps:'Backpack Brawl, Backpack Hero, Bag Fight, Archero 2',subcagr:'Roguelike ARPG: ~10M DL (2020) to 30M+ (2025), revenue ~$3M to ~$25M, ~13.9% yearly growth. VN leads SEA in DL (12.8M) and revenue ($10.1M).',kpi_ret:'SEA6 D7 18.79% (SG 26.0%, MY 22.5%, TH 22.1%, VN 18.8%, ID 17.7%, PH 14.6%)',kpi_npu:'D7 NPU 5.98% across SEA6',kpi_trend:'280.4K DL, $350.6K revenue. DL down 73% from W2 peak to W5; revenue recovered to $37K+ per week in W8 to W9.',loop:'Pick items in shop, arrange backpack grid, merge to evolve, auto-battle, win or revive by ad',auto:'Full auto',modes:'Chapters, dungeon runs, exploration, arena',controls:'Touch only',model:'Hybrid IAP + IAA',levers:'Backpack expansion (biggest CP spike), pet / gear / hero gacha, ad-free pass, monthly pass, chapter fund',rpd:'SG $4.70, MY $1.35, TH $1.33, VN $0.72, PH $0.46, ID $0.36',iaa:'Rewarded opt-in 63.4%, no interstitial confirmed; ad config controlled by developer (risk). 6 rewarded touchpoints.',sdk:'No account binding: reinstall or device swap risks progress loss. VNG SDK to add binding and local payment.',art:'Pixel art',crash:'SG lag, App Store sync bugs in SG and PH',tiers:'Revenue: TH, VN | Volume: ID, PH | Premium: SG, MY',segs:'VIP payer, ads user, casual / free',comp:'Backpack Brawl ($4.0M), Backpack Hero: Merge Weapon',comp2:'Archero 2, Top Hero, Last Z',choose:'Backpack mechanic absent from SEA top roguelike charts; RPG meta (pet, gear, dungeon) stickier than hyper-casual clones',ecpi:'eCPI: VN $0.98, TH $1.11, ID $0.72, PH $0.61, SG $2.60, MY $1.32. Watch-ads break-even: PH D23, ID D28, TH D29, MY D29, SG D31, VN D61.',reg:'VN Decree 147/2024 approval before ads; ID IGRS rating required',proj:'3Y: 2.39M installs, 1.63M NRU, $9.75M gross revenue ($9.15M IAP + webshop, $0.61M IAA), ARPPU $35'},
+conf:{s1:'CBT / test data',s3:'Developer deck',s6:'Desk research'},
+scores:{c11:2,c12:5,c13:4,c14:3,g1:4,g2:4,g3:3,g4:4,g5:2,g6:3,g7:3,g8:5,g9:4,g10:3,m1:3,m2:3,m3:2,m4:3,m5:3,m6:4,l2:3,l5:4,l6:5,t1:4,t3:2,t4:4,t5:2,t6:2,k1:4,k2:4,k3:4,k4:3,k5:4,k6:4,b2:4,b5:5,b6:4},
+notes:{c14:'SEA6 D7 18.79%, at the conditional GO threshold; D7 NPU 5.98%.',g5:'No guild layer yet; proposal adds guild hooks for PH and ID.',m3:'D7 CP payer vs non-payer 6.9x; event claim F2P 9.3% vs payer 45.7%.',m6:'Rewarded opt-in 63.4%, no interstitial; ad config is developer controlled.',t3:'SG 1.0 star, MY 2.5 star: lag and App Store sync bugs; PH sync bug still active.',k2:'Top 5 roguelike ARPGs in SEA have no backpack mechanic.',b5:'Full retention, IAP, IAA and economy data shared upfront.',l6:'PvE first, works at any population.'},
+sum:{bright:'Unique backpack + merge + auto-battle loop with no F2P equivalent in SEA top charts. Hybrid model already converts (D7 NPU 5.98%) without publisher push. Sub-genre growing ~13.9% a year.',concern:'Payer power gap (6.9x CP at D7) shows early, which risks P2W backlash in SEA communities. SG and MY tech bugs plus no account binding cause silent D3 to D7 churn and 1-star reviews.',opp:'First SEA publisher window; ID organic demand (67.4K DL with near-zero UA); iOS is 18% of DL but 49% of revenue.',threat:'Backpack Brawl ($4.0M) is scaling the genre; developer may sign another SEA publisher; ad over-pressure returns if ad config is not owned in contract.',act_new:'Zero interstitial in chapters 1 to 3, D0 welcome pack, playable ads that open on the backpack grid.',act_mid:'D3 backpack expansion offer at the bag-full moment, guild invite push D3 to D5 for PH and ID, F2P reward floor 60%+ in sprint events.',act_max:'Arena and chapter leaderboards, Hall of Fame, VIP early event access (privilege, not power), gacha pity notifications.',actions:'Fix SG lag and App Store sync before UA; add account binding via VNG SDK; own ad caps in contract; F2P reward floor in contract.',call:'Watch (follow): sign only once tech blockers, account binding and ad control are settled.',q1:'Yes: sub-genre growing, backpack niche empty in SEA charts.',q2:'Unique loop, proven payer conversion, transparent Krafton-backed partner.',q3:'eCPI $0.61 (PH) to $2.60 (SG); watch-ads UA only viable in PH and ID, payer campaigns elsewhere.',q4:'Segment LiveOps for VIP, ads users and casual; guild hooks for PH and ID; VIP care for TH and VN.',q5:'3Y: 2.39M installs, $9.75M gross revenue.'}},
+{id:'seed-rf',title:'RF Online Next',reviewer:'GSSEA',mode:'lic',source:'RF Online Next: GSSEA Proposal',img:'img/rf.jpg',logo:'img/logo-rf.jpg',
+facts:{dev:'Netmarble',origin:'Korea',genre:'Korean MMORPG: 3-faction war, open world + auto progress',platform:'Mobile + PC',ip:'Sequel / spin-off',comps:'Lineage 2M, Lineage W, MIR4, Odin: Valhalla Rising',subcagr:'High fantasy holds ~90 to 97% of SEA MMORPG share (2018 to 2025); sci-fi is a small slice, VN 68.7% of SEA sci-fi share.',loop:'Farm to enhance character, PvP to control resources for your faction, strengthen faction influence',auto:'Full auto',modes:'Quest and explore, dungeon / boss, faction and guild war, AFK farming',levers:'Power progression (biosuit, gear, skill, MAU), VIP, webpay, premium skins',art:'Sci-fi + fantasy, Unreal Engine 5',theme:'Legacy Chip War between Accretia, Cora and Bellato; aerial combat',pc:'Yes',tiers:'Revenue: TH | Volume: VN, ID, PH | Western expansion: SG, MY',segs:'TH Commander (25 to 35, prestige, open to P2W); VN/ID/PH Legacy Seeker (RF veterans 25 to 45, pays for good deals); SG/MY Explorer (18 to 35, avoids P2W)',comp:'Lineage II / Lineage W, MIR4, Odin',comp2:'Ragnarok X, Ragnarok M, Ragnarok Origin, MU Origin, Dragon Nest',comp3:'Diablo Immortal, Black Desert Mobile',choose:'Continuous faction war instead of event-based PvP; free aerial combat; cross-platform; RF nostalgia',proj:'3Y: 2.9M downloads, $45M revenue. TH Y1 target $5M at $12 RPD; volume group target 350K avg MAU, 45% PC share.'},
+conf:{s1:'Desk research',s6:'Desk research'},
+scores:{c11:4,c12:4,c13:2,g1:4,g2:4,g3:4,g5:5,g6:5,g7:4,g8:4,g10:4,m3:2,l6:1,t1:3,t5:4,t6:5,k1:3,k2:4,k4:5,k6:4,b2:4},
+notes:{c11:'RF veterans in ID and PH; low IP exposure in SG and MY.',c13:'Fantasy holds ~90 to 97% of SEA MMORPG share; sci-fi is a niche.',g6:'3-faction war plus guild, individual and farming PvP layers.',m3:'Monetization driver is power for war dominance.',l6:'Very high CCU sensitivity: faction war needs full servers.',t6:'Cross-platform; proposal treats PC as mandatory in SEA.',k2:'Sci-fi MMORPG less crowded than high fantasy.'},
+sum:{bright:'Continuous faction war (Chip War) and aerial combat set it apart from event-based PvP in Lineage-likes. Strong social retention that fits a cross-server SEA model. PC + mobile reaches hardcore users.',concern:'Success depends on sustaining CCU: thin servers break faction war (cause), so retention falls fast in smaller markets (impact). Sci-fi theme narrows mass appeal in a fantasy-led market.',opp:'Sci-fi MMORPG gap; RF nostalgia in ID and PH; PC resurgence and net cafe culture in VN, ID, PH.',threat:'Lineage W, L2M, MIR4 and Odin entrenched; P2W sensitivity in SG and MY.',act_new:'Friend invitation event, reserve guilds pre-launch, RF veterans invitation.',act_mid:'Guild-based competition, boss rush, PC exclusive perks, race missions.',act_max:'Chip War ranking, Hall of Fame, exclusive titles and trophies, tournaments with exclusive rewards.',actions:'Confirm cross-server plan and PC client timing; content runway and GM tool access.',call:'Watch, leaning Go: strong proposal case; a cross-server CCU plan and PC client at launch must clear the CCU risk first.',q5:'3Y: 2.9M downloads, $45M revenue.'}},
+{id:'seed-roco',title:'Roco Kingdom: World',reviewer:'TSN',mode:'lic',source:'Roco Kingdom: World, TSN Review Gameplay',img:'img/roco.jpg',logo:'img/logo-roco.jpg',
+facts:{dev:'MoreFun Studio (Tencent)',origin:'China',genre:'Open world RPG with creature catching',platform:'Cross-platform',stage:'CBT',launch:'CBT in China; iOS not released yet',ip:'Sequel / spin-off',comps:'Pokémon Legends: Arceus, Palworld, Genshin Impact',loop:'Explore open world, catch Roco, enhance and build team, PvE bosses and PvP',modes:'Open world story, catching, PvE boss, PvP',levers:'Costume gacha, Roco balls, skill and item shop, battle pass',rates:'Not disclosed',art:'Vibrant, cute anime style',engine:'Unreal Engine 4',size:'PC ~26 GB, Android ~15 GB',pc:'Yes',comp:'Pokémon Legends: Arceus (Switch), Palworld (PC, console)'},
+conf:{s2:'Hands-on build',s5:'Hands-on build'},
+scores:{c11:2,c12:4,g1:3,g2:3,g3:3,g4:4,g5:2,g6:3,g7:2,g10:3,m1:2,m3:4,t1:5,t2:2,t4:1,t5:3,t6:5,k1:4,k4:4,b2:5,b6:1},
+notes:{c11:'Strong IP in China, low brand recognition in SEA.',g3:'Players who only follow quests get ganked by higher-tier pets after 1 to 2 hours.',g4:'Pop-up guided onboarding; story walks through core features.',g5:'Social features limited in test version.',g7:'Test said to hold 90% of launch content, yet story and early quests lack depth.',m1:'Mainly outfits and item purchases; egg hatch rates not disclosed.',t1:'UE4, vibrant anime style; beta players praise the visuals.',t4:'Android ~15 GB, PC ~26 GB.',b6:'Pet-catching mechanic may face a copyright dispute with Nintendo.'},
+sum:{bright:'Pokémon-style catching plus open world on mobile, from an experienced Tencent studio. Top-tier visuals that suit anime-loving SEA players. Tournament and community potential.',concern:'Copyright risk on the catching mechanic could block launch. Low IP recognition in SEA means UA must build the brand from zero. Heavy build size limits reach in PH and ID.',opp:'Mobile-first creature collector while rivals sit on Switch and PC.',threat:'IP litigation; Pokémon brand dominance.',actions:'Legal review of the IP chain; ask for low-end build and size reduction; monetization plan beyond costumes.',call:'Watch: revisit after legal clarity and the next test build.'}},
+{id:'seed-vampir',title:'Vampir: Heir of Blood',reviewer:'GSSEA',mode:'lic',source:'Vampir: GSSEA Game Review',img:'img/vampir.jpg',logo:'img/logo-vampir.jpg',
+facts:{dev:'Netmarble Neo',origin:'Korea',genre:'Dark fantasy MMORPG, Lineage-like',platform:'Mobile + PC',stage:'Live in origin market',launch:'Korea, 26 Aug 2025',ip:'Original IP',comps:'Lineage W, Lineage 2M, Black Desert Mobile',kpi_trend:'KR (Data.ai): M1 565K DL / $35.5M, M2 31K / $28.9M, M3 16K / $9.9M',kpi_ccu:'#1 grossing on iOS and Google Play in Korea; 200K+ CCU in launch week',loop:'Quests, dungeons and open world to upgrade gear, skills and Bloodshape; clan and PvP',modes:'PvE dungeons, server and inter-server PvP, clan contests, seasonal events',levers:'Bloodshape (120+ heroes, 6 rarities) and mount gacha, enhancement materials, battle pass, value packs',art:'Dark gothic semi-realistic 3D',theme:'Cain and Lilith myth, 3-faction war; player is half human, half vampire',size:'PC ~15.5 GB',segs:'Hardcore (power, min-max, heavy gacha), midcore (BP and value packs), soft/casual (story, light spend)',comp:'Lineage variants, Black Desert Mobile, MU series',choose:'Fresh dark gothic vampire world instead of anime or wuxia; Lineage-like depth with modern visuals',culture:'Gore and mature themes may face stricter ratings in some SEA markets'},
+conf:{s1:'Desk research',s2:'Hands-on build'},
+scores:{c11:2,c12:4,c13:3,c14:4,g1:4,g2:4,g3:4,g4:4,g5:4,g6:4,g7:4,g10:4,m1:4,m2:5,m3:2,t1:3,t3:3,t5:5,t6:4,k1:2,k2:2,k5:3,k6:4,b2:4},
+notes:{c14:'KR M1 $35.5M, #1 grossing, 200K+ CCU; M3 revenue $9.9M (steep drop).',g4:'Combat within 5 to 10 minutes; linear guided tutorial.',m2:'Bloodshape 120+ heroes over 6 rarities, mounts, enhancement RNG.',m3:'Heavy gacha for Bloodshape and mounts; SEA reacts strongly to P2W.',t3:'Early server strain and performance dips reported.',k1:'Gore and mature themes may face stricter ratings.',k2:'Lineage variants, Black Desert Mobile and MU are entrenched in SEA.',k6:'Gothic vampire world stands out from anime and wuxia settings.'},
+sum:{bright:'Proven Korean debut by ex Lineage 2: Revolution staff. Strong thematic identity, deep multi-layer progression, PC + mobile.',concern:'Niche gothic theme limits mass appeal; complex enhancement RNG can overwhelm new players; KR revenue fell ~72% from M1 to M3.',opp:'Untapped non-anime dark fantasy niche in SEA; seasonal clan contests build community.',threat:'Entrenched MMORPG incumbents; P2W backlash; content rating.',act_new:'Clear onboarding for RNG systems; story-led cinematic hooks for soft and casual users.',act_mid:'Battle pass and value packs, clan activities and seasonal events.',act_max:'Server and inter-server PvP seasons, clan contests with prize pools.',call:'Go candidate on product strength; validate SEA appetite for the dark theme and P2W tolerance before signing.'}},
+{id:'seed-twu',title:'Tank War: Unleashed',reviewer:'GSSEA',mode:'lic',source:'Tank War Unleashed: GSSEA Feedback, build 1.2.85',img:'img/twu.jpg',logo:'img/logo-twu.jpg',
+facts:{genre:'Team brawl tank shooter (PvP)',stage:'CBT',launch:'Early Bird build 1.2.85',loop:'Enter match, hide in grass, group up, shoot on sight, customize and upgrade; match ends at the kill limit',churn:'Strong first fun; churn risk after 20 to 30 minutes',modes:'Team brawl only in this build',art:'Casual, friendly'},
+conf:{s2:'Hands-on build'},
+scores:{c12:3,g1:3,g2:4,g4:4,g5:3,g6:2,g7:2,g9:2,g10:2,t1:4,k4:4},
+notes:{g2:'Fast, intense combat.',g5:'Fun with friends; few coordination mechanics.',g6:'Early lead snowballs; no swing or comeback moments.',g9:'Team fights visually chaotic; unclear damage source, killer and skill.',g10:'Solo gets repetitive; few modes in the Early Bird build.',k4:'Suggested modes (Tankball, Hot Potato Bomb, Battle Royale) are clip and stream friendly.'},
+sum:{bright:'Fast, intense combat and casual art deliver strong first sessions; squad play shines.',concern:'Few modes and no long-term loop (cause) make play repetitive after 20 to 30 minutes (impact: early churn). Weak combat readability blocks learning and mastery.',act_new:'Clearer hit, kill and death feedback so players learn why they lost.',act_mid:'Weekly rotating fun modes (Raid Boss, Tower Defense, Tankball) with their own daily progression.',act_max:'Tank Assembly collection goal, Weekly Cup, Clan League, custom rooms with spectator mode.',actions:'Add swing events (supply drops, objectives), mode rotation, tank assembly system and tournament tools.',call:'Watch: promising core; needs mode variety and long-term progression before a go call.'}},
+{id:'seed-dinkum',title:'Dinkum Together',reviewer:'GSSEA',mode:'lic',source:'Dinkum Together CBT assessment (Jul 2026)',
+facts:{dev:'5minlab',origin:'Korea',genre:'Open-world farming and crafting sandbox',platform:'Mobile',stage:'CBT',launch:'CBT 22 Jun to about 8 Jul 2026',controls:'Touch only'},
+conf:{s2:'CBT / test data'},
+scores:{g2:2,g3:2,g7:2,t3:3,k1:2},
+notes:{g2:'Touch-only scheme undersized for real-time combat; no dodge or gamepad.',g3:'Early resource scarcity compounds midgame retention risk.',g7:'Content cadence drops after day 2 to 3.',t3:'Cloud save works well; crafting UX friction on mobile.',k1:'Cultural authenticity concerns on representation and narrator voice casting.'},
+sum:{bright:'Cloud save and the CBT extension were received well; improvement vs the previous playtest.',concern:'Combat controls, early resource scarcity and thin content cadence cause engagement to drop after day 2 to 3. Cultural representation is a brand risk.',actions:'Gamepad and dodge support, mobile crafting UX, content cadence plan, review narrator casting.',call:'Watch: wait for the next build before a go/no-go call.'}}
+];
+
+
+const I={s1:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+s2:'<path d="M6 8h12a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L15 13H9l-1.6 1.8A3 3 0 0 1 2 13v-1a4 4 0 0 1 4-4z"/><path d="M7 10.5v3M5.5 12h3"/><path d="M16 11h.01M18 13h.01"/>',
+s3:'<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L12 20M14.5 4L12 20"/>',
+s4:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 15.5h2l1.5-2 2 4 1.5-2h3"/>',
+s5:'<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><path d="M7.5 11h.01M10 7h.01M15 7.5h.01"/>',
+s6:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+s7:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
+flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',spark:'<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2"/>',
+go:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>',watch:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',pass:'<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',inc:'<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/>',
+lib:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+bright:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',concern:'<path d="M3 7l6 6 4-4 8 8M15 17h6v-6"/>',opp:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12h.01"/>',threat:'<path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+act_new:'<circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.9 3.1-7 7-7 1.4 0 2.7.4 3.8 1.1M18 14v6M15 17h6"/>',act_mid:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',act_max:'<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',actions:'<path d="M15 4a5 5 0 0 0-4.8 6.4L4 16.6V20h3.4l6.2-6.2A5 5 0 0 0 20 9l-3 1-2-2 1-3z"/>',call:'<path d="M4 20h10M7 16l9-9M12 4l8 8M10 6l8 8"/>',q:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>'};
+
+const EXTRA_I={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',result:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',guide:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/>',logo:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 20c0-3.9 3.1-7 7-7s7 3.1 7 7M16 4a4 4 0 0 1 0 8M22 20c0-3-1.8-5.5-4.5-6.5"/>',avg:'<path d="M3 17l5-5 4 4 8-9"/><path d="M3 21h18"/>',pie:'<path d="M12 3v9h9a9 9 0 1 1-9-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M10 14v3h4v-3M8 21h8"/>',prev:'<path d="M15 6l-6 6 6 6"/>',next:'<path d="M9 6l6 6-6 6"/>',img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 19h16M7 16v-5M12 16V7M17 16v-8"/>',gem:'<path d="M6 4h12l3 5-9 11L3 9z"/>',pin:'<path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',dev:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>'};
+Object.assign(I,EXTRA_I,{search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',cmp:'<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/>',share:'<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'});
+const T2={en:{overview:'Overview',evaluate:'Evaluate',result:'Result',guide:'Guide',sub_overview:'Every evaluated game in one view: ranking, heatmap and verdict mix.',sub_evaluate:'Step through FACT and JUDGEMENT, one section at a time.',sub_result:'Scorecard and decision for the selected game.',sub_guide:'How scoring, weights and verdicts work.',bTitle:'Game evaluation portfolio',bText:(n,s)=>`${n} games scored with one rubric: 7 sections, ${s} criteria, FACT + JUDGEMENT. Open any row to see its scorecard.`,start:'Start new evaluation',kGames:'Games evaluated',kPast:n=>`${n} from past research`,kAvg:'Average score',kAvgSub:'Across scored games',kMix:'Verdict mix',kTop:'Top scored',rankT:'Score ranking',rankSub:'Weighted score out of 100, by current purpose',radarT:'Portfolio average by section',radarSub:'Where the pipeline is strong or thin',heatT:'Section heatmap',heatSub:'Click a row to open its scorecard',galT:'All evaluations',openRes:'Scorecard',edit:'Edit',total:'Total',stepDec:'Decision',prev:'Previous',next:'Next',viewRes:'View result',live:'Live score',kbd:'Tip: click a criterion, then press 1 to 5 to score it and jump to the next one.',flagsT:'Red flags',noFlags:'No red flags',keyFacts:'Key facts',breakdown:'Section breakdown',brkSub:'Score and weight per section',radarR:'Score shape',strengths:'Strengths',risks:'Risks',evidence:'Evidence from the original review',noEv:'No images for this evaluation.',empty:'Not filled yet',decT:'Decision',decSub:'SWOT, next actions by user group and the five proposal questions.',flowT:'How an evaluation flows',f1:'Collect FACT',f1p:'Objective data with a source: store page, test build, Sensor Tower, developer deck.',f2:'Score JUDGEMENT',f2p:'Rate 44 criteria from 1 to 5 against written anchors, so two reviewers land on the same score.',f3:'Read the verdict',f3p:'Weighted score, red-flag gate and completion turn into Go, Watch or Pass.',thrT:'Verdict thresholds',wT:'Weights by purpose',critT:'All criteria',saved:'Saved',del:'Delete',reset:'Reset',sure:'Confirm',close:'Close',delWhy:'Your own evaluations can be deleted; past research can be reset to its original.',cases:'Lowest',hoverHint:'Hover or tap a score to see what it means.',between:'Between',and:'and',showRub:'Show full rubric',hideRub:'Hide rubric',nextUn:'Next unscored',leftAll:n=>n?`${n} criteria left`:'All scored',leftSec:n=>`${n} criteria left in this section`,goFirst:'Go to first one',secDone:'Section complete',allDone:'All criteria scored',draft:'Draft from scores',draftHint:'Fills only empty boxes, from your scores and evidence notes.',improve:'Improve:',drafted:n=>`Drafted ${n} empty boxes`,draftNone:'Nothing to draft: boxes already filled or no scores yet',chipManual:'This value is inside a longer phrase; edit the text directly.',whyGo:(s)=>`Scores ${s}/100, clearing the Go line (70).`,whyCap:(s,f)=>`Scores ${s}/100, above the Go line, but the red flag ${f} caps it at Watch.`,whyWatch:s=>`Scores ${s}/100, in the Watch band (55 to 69).`,whyPass:s=>`Scores ${s}/100, below the Watch line (55).`,whyProv:(d,t)=>` Provisional: only ${d} of ${t} criteria scored.`,whyBest:(a,b,c,d)=>` Strongest: ${a} ${b}; weakest: ${c} ${d}.`,emSw:'SWOT not written yet',emActs:'Next actions not written yet',emHint:'Add them in step 8 (Decision) of Evaluate.',fillDec:'Open Decision step',bands:['No data','Under 55','55 to 69','70 to 84','85 and above']},
+vi:{overview:'Tổng quan',evaluate:'Đánh giá',result:'Kết quả',guide:'Hướng dẫn',sub_overview:'Toàn bộ game đã đánh giá trong một màn hình: xếp hạng, heatmap và phân bổ verdict.',sub_evaluate:'Đi qua FACT và JUDGEMENT, từng section một.',sub_result:'Scorecard và kết luận cho game đang chọn.',sub_guide:'Cách tính điểm, trọng số và verdict.',bTitle:'Danh mục đánh giá game',bText:(n,s)=>`${n} game được chấm cùng một rubric: 7 section, ${s} tiêu chí, FACT + JUDGEMENT. Bấm vào game bất kỳ để xem scorecard.`,start:'Tạo đánh giá mới',kGames:'Game đã đánh giá',kPast:n=>`${n} từ research cũ`,kAvg:'Điểm trung bình',kAvgSub:'Trên các game đã chấm',kMix:'Phân bổ verdict',kTop:'Điểm cao nhất',rankT:'Xếp hạng điểm',rankSub:'Điểm có trọng số trên 100, theo mục đích đang chọn',radarT:'Điểm trung bình theo section',radarSub:'Pipeline đang mạnh hoặc mỏng ở đâu',heatT:'Heatmap theo section',heatSub:'Bấm vào một dòng để mở scorecard',galT:'Tất cả đánh giá',openRes:'Scorecard',edit:'Sửa',total:'Tổng',stepDec:'Kết luận',prev:'Trước',next:'Tiếp',viewRes:'Xem kết quả',live:'Điểm hiện tại',kbd:'Mẹo: bấm vào một tiêu chí rồi nhấn phím 1 đến 5 để chấm và tự chuyển sang tiêu chí tiếp theo.',flagsT:'Red flag',noFlags:'Không có red flag',keyFacts:'Dữ kiện chính',breakdown:'Điểm từng section',brkSub:'Điểm và trọng số mỗi section',radarR:'Hình dạng điểm',strengths:'Điểm mạnh',risks:'Rủi ro',evidence:'Minh chứng từ review gốc',noEv:'Đánh giá này chưa có hình ảnh.',empty:'Chưa điền',decT:'Kết luận',decSub:'SWOT, next actions theo nhóm user và năm câu hỏi proposal.',flowT:'Quy trình một bài đánh giá',f1:'Thu thập FACT',f1p:'Dữ kiện khách quan có nguồn: store, build test, Sensor Tower, deck của developer.',f2:'Chấm JUDGEMENT',f2p:'Chấm 44 tiêu chí từ 1 đến 5 theo mô tả mức điểm, để hai reviewer ra cùng một kết quả.',f3:'Đọc verdict',f3p:'Điểm có trọng số, cổng red flag và độ hoàn thành cho ra Go, Watch hoặc Pass.',thrT:'Ngưỡng verdict',wT:'Trọng số theo mục đích',critT:'Toàn bộ tiêu chí',saved:'Đã lưu',del:'Xóa',reset:'Khôi phục',sure:'Xác nhận',close:'Đóng',delWhy:'Đánh giá của bạn có thể xóa; research cũ có thể khôi phục về bản gốc.',cases:'Thấp nhất',hoverHint:'Rê chuột hoặc chạm vào một mức điểm để xem ý nghĩa.',between:'Nằm giữa',and:'và',showRub:'Hiện đầy đủ rubric',hideRub:'Ẩn rubric',nextUn:'Tiêu chí chưa chấm',leftAll:n=>n?`Còn ${n} tiêu chí`:'Đã chấm đủ',leftSec:n=>`Section này còn ${n} tiêu chí`,goFirst:'Tới tiêu chí đầu tiên',secDone:'Đã xong section',allDone:'Đã chấm đủ tiêu chí',draft:'Soạn nháp từ điểm',draftHint:'Chỉ điền vào ô trống, dựa trên điểm và ghi chú bằng chứng.',improve:'Cải thiện:',drafted:n=>`Đã soạn nháp ${n} ô trống`,draftNone:'Không có gì để soạn: các ô đã có nội dung hoặc chưa chấm điểm',chipManual:'Giá trị này nằm trong một cụm dài hơn; hãy sửa trực tiếp trong ô chữ.',whyGo:(s)=>`Đạt ${s}/100, vượt ngưỡng Go (70).`,whyCap:(s,f)=>`Đạt ${s}/100, trên ngưỡng Go, nhưng red flag ${f} giới hạn verdict ở Watch.`,whyWatch:s=>`Đạt ${s}/100, nằm trong vùng Watch (55 đến 69).`,whyPass:s=>`Đạt ${s}/100, dưới ngưỡng Watch (55).`,whyProv:(d,t)=>` Tạm tính: mới chấm ${d}/${t} tiêu chí.`,whyBest:(a,b,c,d)=>` Mạnh nhất: ${a} ${b}; yếu nhất: ${c} ${d}.`,emSw:'Chưa viết SWOT',emActs:'Chưa viết next actions',emHint:'Bổ sung ở bước 8 (Kết luận) trong màn Đánh giá.',fillDec:'Mở bước Kết luận',bands:['Chưa có','Dưới 55','55 đến 69','70 đến 84','Từ 85']}};
+Object.keys(T2).forEach(k=>Object.assign(T[k],T2[k]));
+const T4={en:{compare:'Compare',sub_compare:'Put up to three games side by side, section by section.',na:'N/A',naTip:'No evidence available: excluded from score and completion',naNote:'Marked N/A: no evidence available, excluded from the score.',needEv:'Evidence required for a red-flag score of 1 or 2',needEvN:n=>`${n} red-flag score(s) need evidence`,undo:'Undo',undone:'Undone',savedAgo:s=>s<10?'Saved just now':s<60?`Saved ${s}s ago`:`Saved ${Math.round(s/60)} min ago`,kbd:'Keys: 1 to 5 score, 0 marks N/A, arrow up and down move between criteria, N and P change step.',search:'Search games',all:'All',stageAll:'All stages',resetF:'Reset',shown:n=>`${n} shown`,noMatch:'No game matches these filters.',sortBy:'Click a column to sort',cmpPick:'Game',cmpGap:'Biggest gaps between these games',best:'best',exportZ:'Export for Zalo',exportT:'Static scorecard (HTML)',exportWhy:'Copy this HTML, paste it into a new file named scorecard.html and send it. It opens without JavaScript, with images inside the file, so it works in the Zalo viewer.',building:'Building static file',bench:'Reference'},
+vi:{compare:'So sánh',sub_compare:'Đặt tối đa ba game cạnh nhau, so từng section.',na:'N/A',naTip:'Không có bằng chứng: không tính vào điểm và độ hoàn thành',naNote:'Đánh dấu N/A: không có bằng chứng, không tính vào điểm.',needEv:'Cần ghi bằng chứng khi chấm 1 hoặc 2 cho tiêu chí red flag',needEvN:n=>`${n} điểm red flag chưa có bằng chứng`,undo:'Hoàn tác',undone:'Đã hoàn tác',savedAgo:s=>s<10?'Vừa lưu':s<60?`Đã lưu ${s} giây trước`:`Đã lưu ${Math.round(s/60)} phút trước`,kbd:'Phím tắt: 1 đến 5 để chấm, 0 để đánh N/A, mũi tên lên xuống để chuyển tiêu chí, N và P để chuyển bước.',search:'Tìm game',all:'Tất cả',stageAll:'Mọi giai đoạn',resetF:'Xóa lọc',shown:n=>`Đang hiện ${n}`,noMatch:'Không có game nào khớp bộ lọc.',sortBy:'Bấm vào cột để sắp xếp',cmpPick:'Game',cmpGap:'Khác biệt lớn nhất giữa các game',best:'cao nhất',exportZ:'Xuất cho Zalo',exportT:'Scorecard tĩnh (HTML)',exportWhy:'Copy đoạn HTML này, dán vào một file mới tên scorecard.html rồi gửi đi. File mở được không cần JavaScript, ảnh nằm sẵn trong file, nên xem được trong Zalo.',building:'Đang tạo file tĩnh',bench:'Tham chiếu'}};
+Object.keys(T4).forEach(k=>Object.assign(T[k],T4[k]));
+const BENCH={kpi_ret:['OH proposal used SEA6 D7 18% as its conditional Go line (roguelike ARPG). Norms differ by genre.','Proposal OH dùng D7 18% trên SEA6 làm ngưỡng Go có điều kiện (roguelike ARPG). Chuẩn khác nhau theo thể loại.'],kpi_npu:['OH soft launch: D7 NPU 5.98% across SEA6, read as healthy for a hybrid model.','Soft launch OH: D7 NPU 5.98% trên SEA6, được đánh giá là tốt cho mô hình hybrid.'],rpd:['Past reviews: OH RPD from $0.36 (ID) to $4.70 (SG); RF Online Next targets $12 RPD in TH.','Review cũ: RPD của OH từ $0.36 (ID) đến $4.70 (SG); RF Online Next đặt mục tiêu RPD $12 ở TH.'],ecpi:['OH eCPI ranged $0.61 (PH) to $2.60 (SG).','eCPI của OH từ $0.61 (PH) đến $2.60 (SG).'],size:['Rubric t4: under 2 GB handles PH and ID low-end devices well; over 4 GB is a risk.','Rubric t4: dưới 2 GB phù hợp máy yếu ở PH và ID; trên 4 GB là rủi ro.'],runway:['Rubric l2: under 3 months is a risk, over 6 months with a roadmap is strong.','Rubric l2: dưới 3 tháng là rủi ro, trên 6 tháng kèm roadmap là mạnh.']};
+const EV={'seed-oh':[['oh1','Core gameplay loop','Core gameplay loop'],['oh2','Soft launch readout','Số liệu soft launch'],['oh3','SWOT','SWOT']],'seed-rf':[['rf1','Core gameplay and pillars','Core gameplay và trụ cột'],['rf2','Gameplay comparison','So sánh gameplay'],['rf3','Competitive landscape','Bối cảnh cạnh tranh']],'seed-roco':[['roco1','Visual overview','Tổng quan hình ảnh'],['roco2','Gameplay overview','Tổng quan gameplay'],['roco3','Gameplay and monetization flow','Luồng gameplay và monetization']],'seed-vampir':[['vampir1','Game vision','Tầm nhìn game'],['vampir2','Look and feel','Look and feel'],['vampir3','Worldview story','Cốt truyện thế giới']],'seed-twu':[['twu1','Core gameplay and combat loop','Core gameplay và combat loop'],['twu2','Combat clarity','Combat clarity'],['twu3','Suggested new modes','Đề xuất mode mới']]};
+const SC={s1:'p',s2:'c',s3:'o',s4:'g',s5:'k',s6:'t',s7:'i'};
+
+const COL={p:'#7367F0',c:'#00CFE8',g:'#28C76F',o:'#FF9F43',r:'#EA5455',k:'#FF6FAD',t:'#14B8A6',i:'#4C6EF5'};
+const WC=Object.fromEntries(Object.entries(SC).map(([k,v])=>[k,COL[v]]));
+const VIEWS=['overview','evaluate','result','compare','guide'];
+let ovQ='',ovV='',ovS='',ovSort='',cmp=null,gid=0;
+const QT={bright:'g',concern:'r',opp:'c',threat:'o',act_new:'g',act_mid:'c',act_max:'o',actions:'p',call:'p'};
+
+/* ================= state ================= */
+const ALLC=SECS.flatMap(s=>s.crit.map(c=>({s,c})));
+const LIBK='gef.lib.v1',CURK='gef.cur.v1',LGK='gef.lang';
+const $=i=>document.getElementById(i);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const blank=()=>({id:uid(),mode:'lic',title:'',reviewer:'',date:today(),facts:{},scores:{},notes:{},conf:{},sum:{},na:{},updated:Date.now()});
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+SEED.forEach(s=>Object.assign(s,{seed:true,date:s.date||'',conf:s.conf||{},updated:0}));
+let lib=store.get(LIBK)||{},lang=store.get(LGK)||'en',st,step=0,view='overview',actC=null;
+const L=()=>T[lang];
+const sn=s=>s[lang][0],ss=s=>s[lang][1];
+const cx=c=>c[lang];
+const fl=f=>lang==='vi'?(FV[f[0]]||f[1]):f[1];
+const FMAP=Object.fromEntries(SECS.flatMap(s=>s.facts.map(f=>[f[0],f])));
+const allEvals=()=>{const m={};SEED.forEach(s=>m[s.id]=s);Object.assign(m,lib);return Object.values(m)};
+const ico=(k,c='ic')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]||''}</svg>`;
+const art=()=>`<svg class="art" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><rect x="12" y="10" width="36" height="46" rx="7" fill="#EDEAFF"/><rect x="21" y="6" width="18" height="9" rx="3" fill="#A99BFF"/><path d="M20 27h20M20 35h20M20 43h11" stroke="#7367F0" stroke-width="3" stroke-linecap="round"/><circle cx="49" cy="47" r="10" fill="#28C76F"/><path d="M45 47l3 3 5-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const MONO=['#7367F0','#00CFE8','#28C76F','#FF9F43','#FF6FAD','#EA5455'];
+const lg=(x,sz=44)=>{const st2=`width:${sz}px;height:${sz}px;border-radius:${Math.round(sz*.24)}px`;if(x&&x.logo)return `<span class="lgo" style="${st2};background-image:url('${esc(x.logo)}')" role="img" aria-label="${esc(x.title||'')}"></span>`;const t=(x&&x.title||'?').replace(/[^A-Za-z0-9 ]/g,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';const c=MONO[[...(x&&x.id||'x')].reduce((a,ch)=>a+ch.charCodeAt(0),0)%MONO.length];return `<span class="lgo mono" style="${st2};background:${c};font-size:${Math.round(sz*.36)}px" aria-hidden="true">${esc(t)}</span>`};
+const bg=x=>x&&x.img?`style="background-image:url('${esc(x.img)}')"`:'';
+const scol=v=>v==null?'#CBD5E1':v>=70?COL.g:v>=55?COL.o:COL.r;
+const band=v=>v==null?0:v>=85?4:v>=70?3:v>=55?2:1;
+
+/* ================= scoring ================= */
+function secScore(s,x=st){const v=s.crit.map(c=>x.scores[c.id]).filter(Boolean);return v.length?v.reduce((a,b)=>a+b,0)/v.length*20:null}
+function calc(x=st){
+ let tw=0,ts=0,done=0,tot=0;
+ for(const s of SECS){const w=s.w[x.mode];if(!w)continue;tot+=s.crit.filter(c=>!(x.na&&x.na[c.id])).length;done+=s.crit.filter(c=>x.scores[c.id]).length;const sc=secScore(s,x);if(sc!=null){tw+=w;ts+=w*sc}}
+ const score=tw?Math.round(ts/tw):null,comp=tot?done/tot:0;
+ const flags=ALLC.filter(({s,c})=>c.red&&s.w[x.mode]&&x.scores[c.id]&&x.scores[c.id]<=2);
+ let v=L().notScored,k='inc';
+ if(score!=null){const lab=x.mode==='lic'?L().verd:L().bench;let i=score>=70?0:score>=55?1:2;if(i===0&&flags.length)i=1;v=lab[i];k=['go','watch','pass'][i];if(comp<.5)v+=L().prov}
+ return {score,comp,done,tot,flags,v,k};
+}
+const vpill=(r,lg)=>`<span class="pill v-${r.k}${lg?' lg':''}">${ico(r.k==='inc'?'inc':r.k)}${esc(r.v)}</span>`;
+
+/* ================= svg charts ================= */
+function gauge(score,size=170,anim){const r=70,C=2*Math.PI*r,v=score??0,col=scol(score),g='gg'+(++gid);
+ return `<div class="gauge" style="width:${size}px"><svg viewBox="0 0 170 170"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7367F0"/><stop offset="1" stop-color="${col}"/></linearGradient></defs><circle cx="85" cy="85" r="${r}" fill="none" stroke="#EDEAFF" stroke-width="14"/><circle cx="85" cy="85" r="${r}" fill="none" stroke="url(#${g})"${anim?` class="gfg" style="--c:${C}"`:''} stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-v/100)}" transform="rotate(-90 85 85)"/></svg><div class="n"><b>${score??'-'}</b><small>/ 100</small></div></div>`}
+function radar(vals,opt={}){const n=7,R=92,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [Math.cos(a)*r,Math.sin(a)*r]};
+ let h='';[.25,.5,.75,1].forEach(g=>h+=`<polygon points="${SECS.map((_,i)=>pt(i,R*g).join(',')).join(' ')}" fill="${g===1?'#F8F9FF':'none'}" stroke="#E7ECF3"/>`);
+ SECS.forEach((s,i)=>{const [x,y]=pt(i,R);h+=`<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="#E7ECF3"/>`;const [lx,ly]=pt(i,R+18);h+=`<text x="${lx}" y="${ly+4}" text-anchor="${Math.abs(lx)<10?'middle':lx>0?'start':'end'}" fill="#64748B" font-size="11" font-family="Inter,sans-serif" font-weight="500">${esc(ss(s))}</text>`});
+ (opt.sets||[{v:vals,c:'#7367F0'}]).forEach(set=>{const P=set.v.map((v,i)=>pt(i,R*(v??0)/100));h+=`<polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="${set.c}" fill-opacity=".18" stroke="${set.c}" stroke-width="2"/>`;P.forEach(p=>h+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="${set.c}" stroke-width="2"/>`)});
+ return `<svg viewBox="-190 -122 380 244" style="width:100%;max-width:440px;display:block;margin:0 auto" role="img" aria-label="Radar">${h}</svg>`}
+function donut(parts,size=96){const tot=parts.reduce((a,p)=>a+p.v,0)||1,r=38,C=2*Math.PI*r;let off=0,h='';
+ parts.forEach(p=>{const len=C*p.v/tot;if(p.v)h+=`<circle cx="50" cy="50" r="${r}" fill="none" stroke="${p.c}" stroke-width="14" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 50 50)"/>`;off+=len});
+ return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#F1F4F9" stroke-width="14"/>${h}<text x="50" y="55" text-anchor="middle" font-family="Poppins,sans-serif" font-weight="700" font-size="18" fill="#1E293B">${tot}</text></svg>`}
+function ringMini(p,col){const r=14,C=2*Math.PI*r;return `<svg class="rg" viewBox="0 0 36 36"><circle cx="18" cy="18" r="${r}" fill="none" stroke="#EDEAFF" stroke-width="4"/><circle cx="18" cy="18" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-p)}"/></svg>`}
+
+/* ================= shell ================= */
+function shell(){
+ const t=L();document.documentElement.lang=lang;
+ $('brandIco').innerHTML=ico('logo');
+ $('nav').innerHTML=[['overview','home'],['evaluate','edit'],['result','result'],['compare','cmp'],['guide','guide']].map(([k,i])=>`<a href="#${k}" class="${view===k?'on':''}">${ico(i)}<span>${t[k]}</span></a>`).join('');
+ document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lg===lang));
+ document.querySelectorAll('#mode button').forEach(b=>{b.textContent=t[b.dataset.m];b.setAttribute('aria-pressed',b.dataset.m===st.mode)});
+ $('b-new').innerHTML=ico('plus')+`<span>${t.new}</span>`;$('b-copy').innerHTML=ico('copy')+`<span>${t.copy}</span>`;$('b-io').innerHTML=ico('swap')+`<span>${t.io}</span>`;$('b-undo').innerHTML=ico('undo')+`<span>${t.undo}</span>`;updSaved();[['b-undo',t.undo],['b-new',t.new],['b-copy',t.copy],['b-io',t.io]].forEach(([i,l])=>{$(i).setAttribute('aria-label',l);$(i).title=l});
+ $('vTitle').textContent=t[view];$('vSub').textContent=t['sub_'+view];
+ const items=allEvals();$('gsel').innerHTML=items.map(x=>`<option value="${esc(x.id)}"${x.id===st.id?' selected':''}>${esc(x.title||'Untitled')}</option>`).join('')+(items.some(x=>x.id===st.id)?'':`<option value="${esc(st.id)}" selected>${esc(st.title||'Untitled')}</option>`);
+ const r=calc();$('curCard').innerHTML=`<div class="cv" ${bg(st)} style="display:grid;place-items:center">${st.img?'':lg(st,56)}</div><div class="t" style="display:flex;gap:10px;align-items:center">${lg(st,38)}<div><b>${esc(st.title||'Untitled')}</b><span>${r.score??'-'} / 100 | ${esc(r.v)}</span></div></div>`;
+}
+function render(){shell();({overview:vOverview,evaluate:vEvaluate,result:vResult,compare:vCompare,guide:vGuide}[view])();}
+
+/* ================= overview ================= */
+function vOverview(){
+ const lab0=(st.mode==='lic'?L().verd:L().bench),t=L(),items0=allEvals().map(x=>({x,r:calc(Object.assign({},x,{mode:st.mode}))})).sort((a,b)=>(b.r.score??-1)-(a.r.score??-1));
+ const stages=[...new Set(items0.map(i=>i.x.facts&&i.x.facts.stage).filter(Boolean))];
+ const items=items0.filter(i=>(!ovQ||(i.x.title+' '+(i.x.facts&&i.x.facts.genre||'')+' '+(i.x.source||'')).toLowerCase().includes(ovQ.toLowerCase()))&&(!ovV||i.r.k===ovV)&&(!ovS||(i.x.facts&&i.x.facts.stage)===ovS));
+ if(ovSort&&ovSort!=='total'){const S=SECS.find(z=>z.id===ovSort);items.sort((a,b)=>(secScore(S,b.x)??-1)-(secScore(S,a.x)??-1))}
+ const fbar=`<div class="c12 card fbar"><label class="srch">${ico('search')}<input id="ovq" placeholder="${t.search}" value="${esc(ovQ)}" autocomplete="off" aria-label="${t.search}"></label><div class="seg" id="ovv">${[['',t.all],['go',lab0[0]],['watch',lab0[1]],['pass',lab0[2]],['inc',t.notScored]].map(([k,l])=>`<button data-ovv="${k}" aria-pressed="${ovV===k}">${esc(l)}</button>`).join('')}</div><select id="ovs" aria-label="Stage"><option value="">${t.stageAll}</option>${stages.map(x=>`<option${x===ovS?' selected':''}>${esc(x)}</option>`).join('')}</select>${ovQ||ovV||ovS||ovSort?`<button class="ghost" id="ovreset">${t.resetF}</button>`:''}<span class="muted" style="margin-left:auto">${t.shown(items.length)}</span></div>`;
+ const scored=items.filter(i=>i.r.score!=null),avg=scored.length?Math.round(scored.reduce((a,i)=>a+i.r.score,0)/scored.length):'-';
+ const cnt=k=>items.filter(i=>i.r.k===k).length,mix=[{k:'go',v:cnt('go'),c:COL.g},{k:'watch',v:cnt('watch'),c:COL.o},{k:'pass',v:cnt('pass'),c:COL.r},{k:'inc',v:cnt('inc'),c:'#CBD5E1'}];
+ const lab=st.mode==='lic'?t.verd:t.bench,top=scored[0];
+ const secAvg=SECS.map(s=>{const v=items.map(i=>secScore(s,i.x)).filter(v=>v!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null});
+ $('view').innerHTML=`<div class="grid">
+ <div class="c12 banner"><div><h2>${t.bTitle}</h2><p>${t.bText(items.length,ALLC.length)}</p></div><button id="b-start">${ico('plus')}${t.start}</button></div>
+ ${fbar}
+ ${items.length?'':`<div class="c12 empty">${art()}<div><b>${t.noMatch}</b></div><button id="ovreset2">${t.resetF}</button></div>`}
+ <div class="c3 card kpi"><span class="chip t-p">${ico('layers')}</span><div><div class="lb">${t.kGames}</div><div class="val">${items.length}</div><div class="ft">${t.kPast(SEED.length)}</div></div></div>
+ <div class="c3 card kpi"><span class="chip t-c">${ico('avg')}</span><div><div class="lb">${t.kAvg}</div><div class="val">${avg}<small> /100</small></div><div class="ft">${t.kAvgSub}</div></div></div>
+ <div class="c3 card"><div class="mix">${donut(mix)}<div><div class="kpi"><div class="lb" style="color:var(--mute);font-weight:500;margin-bottom:6px">${t.kMix}</div></div><ul>${mix.slice(0,3).map((m,i)=>`<li><i style="background:${m.c}"></i>${lab[i]}: <b>${m.v}</b></li>`).join('')}<li><i style="background:#CBD5E1"></i>${t.notScored}: <b>${mix[3].v}</b></li></ul></div></div></div>
+ <div class="c3 card kpi" style="cursor:pointer" data-res="${top?esc(top.x.id):''}"><span class="chip t-g">${ico('trophy')}</span><div style="flex:1"><div class="lb">${t.kTop}</div>${top?`<div class="top1" style="margin-top:6px">${lg(top.x,52)}<div><b style="font-size:14px">${esc(top.x.title)}</b><div class="val" style="font-size:24px;margin:0">${top.r.score}<small> /100</small></div></div></div>`:'-'}</div></div>
+ <div class="c7 card"><h3><span class="chip t-p">${ico('chart')}</span>${t.rankT}</h3><p class="sub">${t.rankSub}</p><div class="rank">${items.map((i,n)=>`<div class="rk" data-res="${esc(i.x.id)}" tabindex="0"><span class="n">${n+1}</span>${lg(i.x,44)}<div><div class="nm"><span>${esc(i.x.title||'Untitled')}</span>${vpill(i.r)}</div><div class="tr"><i style="width:${i.r.score??0}%;background:${({go:COL.g,watch:COL.o,pass:COL.r,inc:'#CBD5E1'})[i.r.k]}"></i></div></div><span class="s">${i.r.score??'-'}</span></div>`).join('')}</div></div>
+ <div class="c5 card"><h3><span class="chip t-c">${ico('s6')}</span>${t.radarT}</h3><p class="sub">${t.radarSub}</p>${radar(secAvg)}</div>
+ <div class="c12 card"><h3><span class="chip t-o">${ico('lib')}</span>${t.heatT}</h3><p class="sub">${t.heatSub}. ${t.sortBy}.</p><div class="scroll"><table class="hm"><thead><tr><th>${t.thG}</th>${SECS.map(s=>`<th><button class="srt${ovSort===s.id?' on':''}" data-sort="${s.id}" title="${t.sortBy}">${esc(ss(s))}</button></th>`).join('')}<th><button class="srt${!ovSort||ovSort==='total'?' on':''}" data-sort="total">${t.total}</button></th><th></th></tr></thead><tbody>${items.map(i=>`<tr class="hr" data-res="${esc(i.x.id)}" tabindex="0"><td class="g"><div class="gg">${lg(i.x,36)}<b>${esc(i.x.title||'Untitled')}</b></div></td>${SECS.map(s=>{const v=secScore(s,i.x);return `<td class="b${band(v)}">${v==null?'-':Math.round(v)}</td>`}).join('')}<td class="b${band(i.r.score)}" style="font-family:var(--hd)">${i.r.score??'-'}</td><td class="g">${vpill(i.r)}</td></tr>`).join('')}</tbody></table></div><div class="legend">${t.bands.map((b,j)=>`<span><i class="b${j}"></i>${b}</span>`).join('')}</div></div>
+ <div class="c12"><h3 style="font-size:18px;margin:6px 0 14px">${t.galT}</h3><div class="gal">${items.map(i=>{const isSeed=SEED.some(s=>s.id===i.x.id),ed=isSeed&&lib[i.x.id];
+  return `<article class="gc"><div class="cv" ${bg(i.x)}>${i.x.img?'':`<span style="opacity:.35">${ico('s2','')}</span>`}<span class="sc" style="color:${scol(i.r.score)}">${i.r.score??'-'}</span></div><div class="bd"><div style="display:flex;gap:10px;align-items:center;margin-top:-34px">${lg(i.x,52)}</div><h4>${esc(i.x.title||'Untitled')}</h4><div class="src">${esc(i.x.source||[i.x.reviewer,i.x.date].filter(Boolean).join(' '))} ${isSeed?`<span class="tag">${t.past}</span>`:''}</div>${vpill(i.r)}<div class="mb" aria-hidden="true">${SECS.map(s=>{const v=secScore(s,i.x);return `<i title="${esc(ss(s))}" style="height:${v==null?10:Math.max(10,v)}%;background:${v==null?'#E7ECF3':COL[SC[s.id]]}"></i>`}).join('')}</div>
+  <div class="ft"><button class="pri" data-res="${esc(i.x.id)}">${t.openRes}</button><button data-edit="${esc(i.x.id)}">${t.edit}</button>${isSeed?(ed?`<button data-reset="${esc(i.x.id)}">${t.reset}</button>`:''):`<button data-del="${esc(i.x.id)}">${t.del}</button>`}</div></div></article>`}).join('')}</div></div>
+ </div>`;
+}
+
+/* ================= evaluate ================= */
+const FG={s1:[['Identity','Định danh','layers',['dev','origin','genre','platform','stage','launch','ip']],['Live performance','Hiệu quả thực tế','avg',['kpi_ret','kpi_npu','kpi_trend','kpi_ccu']],['Context and sources','Bối cảnh và nguồn','s6',['comps','subcagr','sources']]],
+s2:[['Core loop','Core loop','s2',['loop','modes','session','auto']],['Pacing and control','Nhịp chơi và điều khiển','clock',['wall','churn','controls']]],
+s3:[['Model and levers','Mô hình và đòn bẩy','gem',['model','levers','price','rates']],['Revenue signals','Tín hiệu doanh thu','avg',['rev','rpd','iaa']]],
+s4:[['Operations','Vận hành','s4',['evcad','upd','server','runway']],['Access and tooling','Quyền và công cụ','dev',['gm','loc','sdk']]],
+s5:[['Look and world','Hình ảnh và thế giới','s5',['art','theme']],['Technical','Kỹ thuật','dev',['engine','size','spec','crash','pc']]],
+s6:[['Markets and players','Thị trường và người chơi','pin',['mkts','tiers','segs','ua']],['Competition','Cạnh tranh','s6',['comp','comp2','comp3','choose','bench']],['Cost and risk','Chi phí và rủi ro','threat',['ecpi','culture','reg']]],
+s7:[['Deal terms','Điều khoản deal','s7',['terr','fee','mg','share','term']],['Partner and outlook','Đối tác và triển vọng','users',['bidders','health','proj']]]};
+const CHIPS={mkts:['TH','PH','ID','VN','MY','SG','TW','KR'],levers:['Gacha','VIP','Battle pass','Monthly card','Skins','Growth fund','Ad-free pass'],modes:['PvE','PvP','Guild','Raid','Arena','Endgame','Open world'],ua:['Meta','Google','TikTok','KOL','Ad networks','Organic']};
+const UNIT={size:['GB','GB'],runway:['months','tháng'],price:['USD','USD']};
+let showRub=false,hov={};
+function field(f){const [k,,type,opts]=f,id='f-'+k,lab=esc(fl(f)),wide=type==='area'||CHIPS[k];
+ const chips=CHIPS[k]?`<div class="chips">${CHIPS[k].map(v=>`<button type="button" class="chp" data-chip="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>`:'';
+ const u=UNIT[k]?`<span class="unit">${UNIT[k][lang==='vi'?1:0]}</span>`:'';
+ let ctl;
+ if(type==='select')ctl=`<select id="${id}" data-f="${k}">${opts.map(o=>`<option value="${o}">${o||L().select}</option>`).join('')}</select>`;
+ else if(type==='area')ctl=`<textarea id="${id}" data-f="${k}" rows="2" class="ag"></textarea>`;
+ else if(u)ctl=`<div class="ipw hasu"><input id="${id}" data-f="${k}" autocomplete="off" inputmode="decimal">${u}</div>`;
+ else ctl=`<textarea id="${id}" data-f="${k}" rows="1" class="ag one"></textarea>`;
+ const tip=BENCH[k]?`<span class="tip" tabindex="0" aria-label="${esc(BENCH[k][lang==='vi'?1:0])}">${ico('info')}<span class="tipb"><b>${L().bench}</b> ${esc(BENCH[k][lang==='vi'?1:0])}</span></span>`:'';
+ return `<div${wide?' class="w"':''}><label for="${id}">${lab}${tip}</label>${chips}${ctl}</div>`}
+function paintChips(){document.querySelectorAll('.chp').forEach(b=>{const v=(st.facts[b.dataset.chip]||'').toLowerCase();b.classList.toggle('on',v.includes(b.dataset.v.toLowerCase()));b.setAttribute('aria-pressed',b.classList.contains('on'))})}
+function toggleChip(k,v){let cur=st.facts[k]||'';const lc=v.toLowerCase();
+ if(cur.toLowerCase().includes(lc)){const parts=cur.split(/\s*,\s*/).filter(p=>p.trim().toLowerCase()!==lc);const nx=parts.join(', ');if(nx.toLowerCase().includes(lc)){toast(L().chipManual);return}cur=nx}
+ else cur=cur.trim()?cur.trim().replace(/[,;]\s*$/,'')+', '+v:v;
+ st.facts[k]=cur;const el=$('f-'+k);if(el){el.value=cur;grow(el)}paintChips();changed(1)}
+function grow(el){if(el&&el.classList.contains('ag')){el.style.height='auto';el.style.height=Math.min(el.scrollHeight+2,420)+'px'}}
+function nUn(){return SECS.filter(s=>s.w[st.mode]).flatMap(s=>s.crit).filter(c=>!st.scores[c.id]&&!st.na[c.id]).length}
+function stepsHtml(){const t=L();return SECS.map((s,i)=>{const d=s.crit.filter(c=>st.scores[c.id]||st.na[c.id]).length,p=d/s.crit.length,full=p===1;return `<button class="stp${i===step?' on':''}" data-step="${i}" title="${esc(sn(s))}">${full?`<span class="okc" style="background:${COL[SC[s.id]]}">${ico('go')}</span>`:ringMini(p,COL[SC[s.id]])}<span><b>${i+1}. ${esc(ss(s))}</b><small>${d}/${s.crit.length}</small></span></button>`}).join('')+`<button class="stp${step===7?' on':''}" data-step="7"><span class="okc" style="background:var(--p)">${ico('call')}</span><span><b>8. ${t.stepDec}</b><small>SWOT</small></span></button>`}
+function ahHtml(c,n){const t=L(),x=cx(c);if(!n)return `<span class="muted">${t.hoverHint}</span>`;
+ const lv=`<b class="lvb lv${n}">${n} ${t.lv[n-1]}</b>`;
+ if(n%2)return `${lv}<span>${x[n===1?2:n===3?3:4]}</span>`;
+ const cut=v=>v.replace(/\.$/,'');return `${lv}<span>${t.between} <em>${cut(x[n===2?2:3])}</em> ${t.and} <em>${cut(x[n===2?3:4])}</em></span>`}
+function vEvaluate(){
+ const t=L(),S=SECS[step],r=calc(),vi=lang==='vi';
+ let body;
+ if(step<7){const sc=secScore(S),w=S.w[st.mode];
+  body=`<div class="card shd"><div class="secH"><div class="l"><span class="chip t-${SC[S.id]}">${ico(S.id)}</span><div><small style="color:var(--mute)">${t.secOf(step+1)}</small><h2>${sn(S)}</h2><p>${S[lang][2]}</p></div></div><div class="r"><b id="secScore" style="color:${COL[SC[S.id]]}">${sc==null?'-':Math.round(sc)}</b><small id="secW">${w?t.weight(w,S.crit.filter(c=>st.scores[c.id]).length,S.crit.length):t.notMode}</small><select data-cf="${S.id}" id="cf-${S.id}" aria-label="${t.evid}"><option value="">${t.evid}</option>${T.en.evOpts.map((o,j)=>`<option value="${o}">${t.evOpts[j]}</option>`).join('')}</select></div></div></div>
+  <div class="card"><div class="lbl">${ico('s1')}${t.fact}<small>${t.factHint}</small></div><div class="fgs">${FG[S.id].map((g,gi)=>{const keys=g[3],filled=keys.filter(k=>st.facts[k]).length;return `<details class="fgp" ${gi===0||filled?'open':''}><summary><span class="chip t-${SC[S.id]}">${ico(g[2])}</span><b>${vi?g[1]:g[0]}</b><small class="fcnt" data-g="${S.id}-${gi}">${filled}/${keys.length}</small><span class="chev">${ico('next')}</span></summary><div class="fg">${keys.map(k=>field(FMAP[k])).join('')}</div></details>`}).join('')}</div></div>
+  <div class="card"><div class="lbl" style="justify-content:space-between;flex-wrap:wrap"><span style="display:flex;gap:8px;align-items:center">${ico('star')}${t.judge}<small>${t.judgeHint}</small></span><button class="ghost" id="b-rub" aria-pressed="${showRub}">${ico('guide')}${showRub?t.hideRub:t.showRub}</button></div><div class="crits${showRub?' showrub':''}" id="crits">${S.crit.map(c=>{const x=cx(c);return `<div class="crit" id="cr-${c.id}" data-crit="${c.id}"><div class="ct"><div><h4>${x[0]}${c.nw?`<span class="bdg nw">${ico('spark')}${t.newTag}</span>`:''}${c.red?`<span class="bdg red">${ico('flag')}${t.redIf}</span>`:''}</h4><p>${x[1]}</p></div><div class="pw"><div class="pkr"><div class="pick" id="pk-${c.id}" role="group" aria-label="${esc(x[0])}">${[1,2,3,4,5].map(n=>`<button data-c="${c.id}" data-n="${n}" title="${t.lv[n-1]} (${n})">${n}</button>`).join('')}</div><button class="nab" data-na="${c.id}" id="na-${c.id}" title="${t.naTip} (0)">${t.na}</button></div></div></div><div class="ah" id="ah-${c.id}"></div><div class="anc"><div data-a="1"><b>1 ${t.lv[0]}</b>${x[2]}</div><div data-a="3"><b>3 ${t.lv[2]}</b>${x[3]}</div><div data-a="5"><b>5 ${t.lv[4]}</b>${x[4]}</div></div><input class="note" data-n2="${c.id}" id="n-${c.id}" placeholder="${esc(t.evidencePh+(vi?'ghi lại điều bạn thấy và nguồn':'what you saw and where'))}" autocomplete="off"></div>`}).join('')}</div><div class="sfoot" id="sfoot"></div></div>`;
+ } else {
+  const qb=(k,a,b,full,ik)=>`<div class="qb${full?' full':''}" style="background:var(--${QT[k]||'p'}s)"><label for="s-${k}"><span class="chip t-${QT[k]||'p'}" style="background:#fff">${ico(ik||k)}</span><b>${a}</b> <span>${b}</span></label><textarea id="s-${k}" data-s="${k}" class="ag" rows="3"></textarea></div>`;
+  body=`<div class="card dec"><div class="secH"><div class="l"><span class="chip t-p">${ico('call')}</span><div><h2>${t.decT}</h2><p>${t.decSub}</p></div></div><div class="r"><button class="pri" id="b-draft">${ico('spark')}${t.draft}</button><small style="max-width:240px;text-align:right">${t.draftHint}</small></div></div>
+  <div><div class="lbl">${t.swot}</div><div class="quad">${SUMF.map(f=>qb(f[0],vi?f[3]:f[1],vi?f[4]:f[2])).join('')}</div></div>
+  <div><div class="lbl">${t.acts}</div><div class="quad">${ACTF.map(f=>qb(f[0],vi?f[3]:f[1],vi?f[4]:f[2],f[0]==='call')).join('')}</div></div>
+  <div><div class="lbl">${t.qs}<small>${t.qsWhy}</small></div><div class="quad">${QF.map((q,i)=>qb(q[0],(i+1)+'. '+(vi?q[2]:q[1]),'',i===4,'q')).join('')}</div></div></div>`;
+ }
+ $('view').innerHTML=`<div class="ebar"><div class="eb1">${lg(st,42)}<div class="tt"><input id="f-title" class="ttl" placeholder="${t.gamePh}" autocomplete="off" aria-label="${t.gameLbl}"><div class="meta"><input id="f-reviewer" placeholder="${t.reviewer}" aria-label="${t.reviewer}" autocomplete="off"><input id="f-date" type="date" aria-label="${t.date}"></div></div><div class="pgw"><div class="pgt"><b id="pgPct">0%</b><small id="pgTxt"></small></div><div class="tr"><i id="pgBar"></i></div></div><button id="b-nextun" class="nxu">${ico('next')}<span>${t.nextUn}</span></button></div><div class="steps scroll" id="steps" role="tablist">${stepsHtml()}</div></div>
+ <div class="ev"><div style="display:grid;gap:20px">${body}<div class="navb"><button data-go="-1" ${step===0?'disabled':''}>${ico('prev')}${t.prev}</button>${step<7?`<button class="pri" data-go="1">${t.next}${ico('next')}</button>`:`<button class="pri" data-view="result">${t.viewRes}${ico('next')}</button>`}</div></div>
+ <aside class="live"><div class="card" style="display:grid;gap:12px;text-align:center"><h3 style="font-size:15px;justify-content:center">${t.live}</h3><div id="lg"></div><div id="lv"></div><div class="muted" id="lm"></div><div id="ldone"></div></div>
+ <div class="card"><div class="sbar" id="lsb"></div></div><div class="card"><h3 style="font-size:14px;margin-bottom:10px">${t.flagsT}</h3><div class="flags" id="lf"></div></div><div class="kbd">${t.kbd}</div></aside></div><div class="mbar" id="mbar"></div>`;
+ $('f-title').value=st.title;$('f-reviewer').value=st.reviewer;$('f-date').value=st.date;
+ document.querySelectorAll('[data-f]').forEach(e=>{e.value=st.facts[e.dataset.f]??''});
+ document.querySelectorAll('[data-n2]').forEach(e=>e.value=st.notes[e.dataset.n2]??'');
+ document.querySelectorAll('[data-cf]').forEach(e=>e.value=st.conf[e.dataset.cf]??'');
+ document.querySelectorAll('[data-s]').forEach(e=>e.value=st.sum[e.dataset.s]??'');
+ requestAnimationFrame(()=>document.querySelectorAll('textarea.ag').forEach(grow));
+ paintChips();
+ if(step<7)S.crit.forEach(c=>paint(c.id));
+ live();
+}
+function paint(cid){const n=st.scores[cid]||0,pk=$('pk-'+cid);if(!pk)return;const isna=!!st.na[cid];$('na-'+cid).classList.toggle('on',isna);$('na-'+cid).setAttribute('aria-pressed',isna);$('cr-'+cid).classList.toggle('isna',isna);
+ const shown=hov[cid]||n;
+ pk.querySelectorAll('button').forEach(b=>{const v=+b.dataset.n;b.classList.toggle('f',!!n&&v<=n);b.classList.toggle('pv',!!hov[cid]&&v<=hov[cid]&&v>n);b.setAttribute('aria-pressed',v===n)});
+ pk.dataset.v=n||'';
+ const c=ALLC.find(a=>a.c.id===cid).c,need=c.red&&n&&n<=2&&!(st.notes[cid]||'').trim();$('cr-'+cid).classList.toggle('need',!!need);$('ah-'+cid).innerHTML=isna&&!hov[cid]?`<span class="muted">${L().naNote}</span>`:ahHtml(c,shown)+(need?`<span class="bdg red">${ico('flag')}${L().needEv}</span>`:'');$('ah-'+cid).classList.toggle('pre',!!hov[cid]&&hov[cid]!==n);
+ $('cr-'+cid).classList.toggle('done',!!n);
+ $('cr-'+cid).querySelectorAll('[data-a]').forEach(a=>{const v=+a.dataset.a;a.classList.toggle('hit',!!shown&&(v===shown||Math.abs(v-shown)===1&&shown%2===0))})}
+function live(){if(view!=='evaluate')return;const r=calc(),t=L();
+ $('lg').innerHTML=gauge(r.score,150);$('lv').innerHTML=vpill(r);$('lm').textContent=t.scored(r.done,r.tot,Math.round(r.comp*100));
+ $('ldone').innerHTML=r.done===r.tot&&r.tot?`<div class="alldone">${ico('go')}<b>${t.allDone}</b><button class="pri" data-view="result">${t.viewRes}</button></div>`:'';
+ $('lsb').innerHTML=SECS.map(s=>{const v=secScore(s);return `<div class="sb"><span>${esc(ss(s))}</span><div class="tr"><i style="width:${v??0}%;background:${COL[SC[s.id]]}"></i></div><b>${v==null?'-':Math.round(v)}</b></div>`}).join('');
+ const nev=r.flags.filter(f=>!(st.notes[f.c.id]||'').trim());
+ $('lf').innerHTML=r.flags.length?r.flags.map(f=>`<div>${ico('flag')}${esc(cx(f.c)[0])}${(st.notes[f.c.id]||'').trim()?'':` <small class="nev">${t.needEv.split(' ').slice(0,2).join(' ')}</small>`}</div>`).join(''):`<span class="muted">${t.noFlags}</span>`;
+ $('mbar').innerHTML=`<b style="color:${scol(r.score)}">${r.score??'-'}</b>${vpill(r)}<span class="mp"><i style="width:${Math.round(r.comp*100)}%"></i></span><small>${Math.round(r.comp*100)}%</small>${nev.length?`<span class="bdg red">${ico('flag')}${nev.length}</span>`:''}<button class="pri" data-nextun="1" aria-label="${t.nextUn}" ${r.tot-r.done?'':'disabled'}>${ico('next')}</button>`;
+ const pct=Math.round(r.comp*100);$('pgPct').textContent=pct+'%';$('pgBar').style.width=pct+'%';$('pgTxt').textContent=t.leftAll(r.tot-r.done);
+ $('b-nextun').disabled=!(r.tot-r.done);
+ const sx=$('steps').scrollLeft;$('steps').innerHTML=stepsHtml();$('steps').scrollLeft=sx;
+ if(step<7){const S=SECS[step],sc=secScore(S),w=S.w[st.mode],left=S.crit.filter(c=>!st.scores[c.id]&&!st.na[c.id]);$('secScore').textContent=sc==null?'-':Math.round(sc);$('secW').textContent=w?t.weight(w,S.crit.length-left.length,S.crit.length):t.notMode;
+  $('sfoot').innerHTML=left.length?`<span>${ico('clock')}${t.leftSec(left.length)}</span><button class="ghost" data-jump="${left[0].id}">${t.goFirst}</button>`:`<span class="ok">${ico('go')}${t.secDone}</span>${step<6?`<button class="pri" data-go="1">${t.next}${ico('next')}</button>`:`<button class="pri" data-go="1">${t.stepDec}${ico('next')}</button>`}`;
+  FG[S.id].forEach((g,gi)=>{const e=document.querySelector(`.fcnt[data-g="${S.id}-${gi}"]`);if(e)e.textContent=g[3].filter(k=>st.facts[k]).length+'/'+g[3].length})}
+}
+function draft(){const t=L(),act=ALLC.filter(({s})=>s.w[st.mode]),vi=lang==='vi';
+ const sc=c=>st.scores[c.id],line=({s,c})=>`${cx(c)[0]} (${sc(c)}/5${st.notes[c.id]?': '+st.notes[c.id]:''})`;
+ const pos=act.filter(({c})=>sc(c)>=4).sort((a,b)=>sc(b.c)-sc(a.c)),neg=act.filter(({c})=>sc(c)&&sc(c)<=2).sort((a,b)=>sc(a.c)-sc(b.c));
+ const seg={act_new:['g4','g1','t2','t4','k3','c12'],act_mid:['g3','g5','m1','m3','m4','g9','g10'],act_max:['g6','g7','m2','l6','k4'],actions:['l1','l3','l5','t3','b5','b6','m5','m6','l2','l4']};
+ const r=calc(),out={};
+ if(pos.length)out.bright=pos.slice(0,5).map(line).join('\n');
+ if(neg.length)out.concern=neg.slice(0,5).map(line).join('\n');
+ Object.entries(seg).forEach(([k,ids])=>{const lows=ids.map(id=>ALLC.find(a=>a.c.id===id)).filter(a=>a&&a.s.w[st.mode]&&sc(a.c)&&sc(a.c)<=3).sort((a,b)=>sc(a.c)-sc(b.c));if(lows.length)out[k]=lows.slice(0,3).map(a=>`${t.improve} ${line(a)}`).join('\n')});
+ if(r.score!=null)out.call=`${r.v}: ${r.score}/100${r.flags.length?', '+t.red+r.flags.map(f=>cx(f.c)[0]).join(', '):''}`;
+ let n=0;Object.entries(out).forEach(([k,v])=>{if(!(st.sum[k]||'').trim()){st.sum[k]=v;n++}});
+ changed(1);render();toast(n?t.drafted(n):t.draftNone);}
+
+/* ================= result ================= */
+function whyTxt(r){const t=L();if(r.score==null)return '';let w;const capped=r.score>=70&&r.flags.length;
+ w=capped?t.whyCap(r.score,r.flags.map(f=>cx(f.c)[0]).join(', ')):r.score>=70?t.whyGo(r.score):r.score>=55?t.whyWatch(r.score):t.whyPass(r.score);
+ const sv=SECS.filter(s=>s.w[st.mode]).map(s=>[s,secScore(s)]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]);
+ if(sv.length>1)w+=t.whyBest(sn(sv[0][0]),Math.round(sv[0][1]),sn(sv.at(-1)[0]),Math.round(sv.at(-1)[1]));
+ if(r.comp<.5)w+=t.whyProv(r.done,r.tot);return w}
+function vResult(){
+ const t=L(),r=calc(),vi=lang==='vi',act=ALLC.filter(({s})=>s.w[st.mode]);
+ const pos=act.filter(({c})=>st.scores[c.id]>=4).sort((a,b)=>st.scores[b.c.id]-st.scores[a.c.id]).slice(0,8);
+ const neg=act.filter(({c})=>st.scores[c.id]&&st.scores[c.id]<=2).sort((a,b)=>st.scores[a.c.id]-st.scores[b.c.id]);
+ const li=({s,c})=>{const v=st.scores[c.id];return `<li><span class="sc" style="background:${v>=4?'var(--gs)':'var(--rs)'};color:${v>=4?'#1f9d57':'var(--r)'}">${v}</span><div><b>${esc(cx(c)[0])}</b> <span>${esc(ss(s))}</span>${c.red&&v<=2?` <span class="bdg red">${ico('flag')}${t.redTag}</span>`:''}${st.notes[c.id]?`<br><span>${esc(st.notes[c.id])}</span>`:''}</div></li>`};
+ const KF=[['genre','s2'],['platform','dev'],['stage','clock'],['origin','pin'],['model','gem'],['kpi_ret','avg'],['launch','clock'],['art','s5']].filter(([k])=>st.facts[k]);
+ const sw=(k,a,tone)=>`<div class="sw s-${tone}"><h4><span class="chip t-${tone}">${ico(k)}</span>${a}</h4><p>${st.sum[k]?esc(st.sum[k]):`<span class="muted">${t.empty}</span>`}</p></div>`;
+ const ev=EV[st.id]||[];
+ $('view').innerHTML=`<div class="grid">
+ <div class="c12 rban"><div class="cv" ${bg(st)}>${st.img?'':lg(st,120)}</div><div class="in"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="tag">${st.mode==='lic'?t.lic:t.comp}</span><button class="ghost" id="b-exp">${ico('share')}${t.exportZ}</button></div><div style="display:flex;gap:14px;align-items:center">${lg(st,60)}<h2>${esc(st.title||'Untitled')}</h2></div><div class="src">${esc(st.source||[st.reviewer,st.date].filter(Boolean).join(' '))}</div>${r.score!=null?`<p class="why2">${esc(whyTxt(r))}</p>`:''}<div class="ch3">${pos.slice(0,3).map(({c})=>`<span class="v-go">${ico('bright')}${esc(cx(c)[0])}</span>`).join('')}${neg.slice(0,3).map(({c})=>`<span class="v-pass">${ico('concern')}${esc(cx(c)[0])}</span>`).join('')}</div><div class="row">${gauge(r.score,150,1)}<div class="vb">${vpill(r,1)}<span class="muted">${t.scored(r.done,r.tot,Math.round(r.comp*100))}</span>${r.flags.length?`<div class="rflag">${r.flags.map(f=>`<span class="bdg red">${ico('flag')}${esc(cx(f.c)[0])}</span>`).join('')}</div>`:''}</div></div></div></div>
+ ${KF.length?`<div class="c12 card"><h3><span class="chip t-c">${ico('s1')}</span>${t.keyFacts}</h3><div class="facts" style="margin-top:14px">${KF.map(([k,i])=>`<div class="fact"><span class="chip t-p">${ico(i)}</span><div><small>${esc(fl(FMAP[k]))}</small><b>${esc(st.facts[k])}</b></div></div>`).join('')}</div></div>`:''}
+ <div class="c5 card"><h3><span class="chip t-p">${ico('s6')}</span>${t.radarR}</h3>${radar(SECS.map(s=>secScore(s)))}</div>
+ <div class="c7 card"><h3><span class="chip t-o">${ico('chart')}</span>${t.breakdown}</h3><p class="sub">${t.brkSub}</p><div class="brk">${SECS.map(s=>{const v=secScore(s),w=s.w[st.mode];return `<div class="bk"><span class="chip t-${SC[s.id]}">${ico(s.id)}</span><div><div class="nm"><span>${esc(sn(s))}</span><small>${w?w+'%':t.notMode}</small></div><div class="tr"><i style="width:${v??0}%;background:${scol(v)}"></i></div></div><span class="s" style="color:${scol(v)}">${v==null?'-':Math.round(v)}</span></div>`}).join('')}</div></div>
+ ${(()=>{const box=(arr,tone,ic,ttl,span)=>`<div class="${span} card"><h3><span class="chip t-${tone}">${ico(ic)}</span>${ttl}</h3><ul class="lst" style="margin-top:12px">${arr.map(li).join('')}</ul></div>`,emp=(tone,ic,ttl)=>`<div class="c12 empty">${art()}<div><b>${ttl}</b>${t.none}</div></div>`;
+  if(pos.length&&neg.length)return box(pos,'g','bright',t.strengths,'c6')+box(neg,'r','flag',t.risks,'c6');
+  return (pos.length?box(pos,'g','bright',t.strengths,'c12'):emp('g','bright',t.strengths))+(neg.length?box(neg,'r','flag',t.risks,'c12'):emp('r','flag',t.risks))})()}
+ ${(()=>{const em=(ttl)=>`<div class="c12 empty">${art()}<div><b>${ttl}</b>${t.emHint}</div><button data-dec="1">${t.fillDec}</button></div>`;
+  const swf=SUMF.filter(f=>st.sum[f[0]]),acf=ACTF.slice(0,4).filter(f=>st.sum[f[0]]),qf=QF.filter(q=>st.sum[q[0]]);
+  const span=n=>({1:'c12',2:'c6',3:'c4',4:'c3'})[n];
+  let h=`<div class="c12"><h3 style="font-size:18px;margin:6px 0 14px">${t.swot}</h3><div class="grid">${swf.length?swf.map((f,i)=>`<div class="${swf.length%2&&i===swf.length-1?'c12':'c6'}">${sw(f[0],vi?f[3]:f[1],QT[f[0]])}</div>`).join(''):em(t.emSw)}</div></div>`;
+  h+=`<div class="c12"><h3 style="font-size:18px;margin:6px 0 14px">${t.acts}</h3><div class="grid">${acf.length?acf.map(f=>`<div class="${span(acf.length)}">${sw(f[0],vi?f[3]:f[1],QT[f[0]])}</div>`).join(''):em(t.emActs)}</div></div>`;
+  if(st.sum.call)h+=`<div class="c12 call"><span class="chip">${ico('call')}</span><div><small>${vi?ACTF[4][3]:ACTF[4][1]}</small><b>${esc(st.sum.call)}</b></div></div>`;
+  const both=qf.length&&ev.length;
+  if(qf.length)h+=`<div class="${both?'c5':'c12'} card"><h3><span class="chip t-p">${ico('q')}</span>${t.qs}</h3><div class="qs" style="margin-top:14px">${qf.map(q=>`<div><span><b>${vi?q[2]:q[1]}</b><span>${esc(st.sum[q[0]])}</span></span></div>`).join('')}</div></div>`;
+  if(ev.length)h+=`<div class="${both?'c7':'c12'} card"><h3><span class="chip t-k">${ico('img')}</span>${t.evidence}</h3><div class="evg" style="margin-top:14px">${ev.map(e=>`<figure data-zoom="img/${e[0]}.jpg" data-cap="${esc(vi?e[2]:e[1])}"><img src="img/${e[0]}.jpg" alt="${esc(e[1])}"><figcaption>${esc(vi?e[2]:e[1])}</figcaption></figure>`).join('')}</div></div>`;
+  return h})()}
+ </div>`;
+}
+
+/* ================= compare ================= */
+function vCompare(){const t=L(),all=allEvals(),CC=['#7367F0','#00CFE8','#FF9F43'];
+ if(!cmp)cmp=all.map(x=>({x,r:calc(Object.assign({},x,{mode:st.mode}))})).sort((a,b)=>(b.r.score??-1)-(a.r.score??-1)).slice(0,3).map(i=>i.x.id);
+ const sel=cmp.map(id=>all.find(x=>x.id===id)).filter(Boolean).map(x=>Object.assign({},x,{mode:st.mode}));
+ const vals=sel.map(x=>SECS.map(s=>secScore(s,x)));
+ const gaps=SECS.map((s,j)=>{const v=vals.map(a=>a[j]).filter(v=>v!=null);return {s,d:v.length>1?Math.max(...v)-Math.min(...v):0}}).sort((a,b)=>b.d-a.d).filter(g=>g.d>0).slice(0,3);
+ $('view').innerHTML=`<div class="grid">${sel.map((x,i)=>{const r=calc(x);return `<div class="c4 card cmph" style="border-top:4px solid ${CC[i]}"><select data-cmp="${i}" aria-label="${t.cmpPick} ${i+1}">${all.map(o=>`<option value="${esc(o.id)}"${o.id===x.id?' selected':''}>${esc(o.title||'Untitled')}</option>`).join('')}</select><div class="cmpb">${lg(x,56)}<div><h3 style="font-size:16px">${esc(x.title)}</h3>${vpill(r)}</div>${gauge(r.score,96,1)}</div></div>`}).join('')}
+ <div class="c5 card"><h3><span class="chip t-p">${ico('s6')}</span>${t.radarR}</h3>${radar(null,{sets:vals.map((v,i)=>({v,c:CC[i]}))})}<div class="legend" style="justify-content:center">${sel.map((x,i)=>`<span><i style="background:${CC[i]}"></i>${esc(x.title)}</span>`).join('')}</div></div>
+ <div class="c7 card"><h3><span class="chip t-o">${ico('chart')}</span>${t.breakdown}</h3><div class="cmpt">${SECS.map((s,j)=>{const best=Math.max(...vals.map(v=>v[j]??-1));return `<div class="cr"><div class="cn"><span class="chip t-${SC[s.id]}">${ico(s.id)}</span><b>${esc(ss(s))}</b></div><div class="cb">${sel.map((x,i)=>{const v=vals[i][j];return `<div class="cbr"><span class="tr"><i style="width:${v??0}%;background:${CC[i]}"></i></span><b class="${v!=null&&v===best&&sel.length>1?'bst':''}">${v==null?'-':Math.round(v)}</b></div>`}).join('')}</div></div>`}).join('')}</div></div>
+ <div class="c12 card"><h3><span class="chip t-r">${ico('concern')}</span>${t.cmpGap}</h3><div class="gaps">${gaps.length?gaps.map(g=>`<div class="gp"><span class="chip t-${SC[g.s.id]}">${ico(g.s.id)}</span><div><b>${esc(sn(g.s))}</b><small>${sel.map((x,i)=>`<span style="color:${CC[i]}">${esc(x.title)} ${vals[i][SECS.indexOf(g.s)]==null?'-':Math.round(vals[i][SECS.indexOf(g.s)])}</span>`).join(' | ')}</small></div><span class="gd">${Math.round(g.d)}</span></div>`).join(''):`<p class="muted">${t.none}</p>`}</div></div></div>`;
+}
+
+/* ================= guide ================= */
+function vGuide(){
+ const t=L(),sc=['#EA5455','#F57C6B','#FF9F43','#4FD18B','#28C76F'];
+ const wb=m=>{const tot=SECS.reduce((a,s)=>a+s.w[m],0);return `<div class="wbar">${SECS.filter(s=>s.w[m]).map(s=>`<div style="width:${s.w[m]/tot*100}%;background:${WC[s.id]}" title="${esc(sn(s))} ${s.w[m]}%">${s.w[m]>=10?s.w[m]+'%':''}</div>`).join('')}</div><div class="legend" style="margin:-6px 0 16px">${SECS.map(s=>`<span><i style="background:${s.w[m]?WC[s.id]:'#E7ECF3'}"></i>${esc(ss(s))} ${s.w[m]?s.w[m]+'%':'-'}</span>`).join('')}</div>`};
+ $('view').innerHTML=`<div class="grid">
+ <div class="c12 card"><h3><span class="chip t-p">${ico('guide')}</span>${t.flowT}</h3><div class="flow" style="margin-top:16px">${[[t.f1,t.f1p,'s1','c'],[t.f2,t.f2p,'star','p'],[t.f3,t.f3p,'go','g']].map((f,i)=>`<div class="fl" style="background:var(--${f[3]}s)"><span class="no">0${i+1}</span><span class="chip t-${f[3]}" style="background:#fff">${ico(f[2])}</span><h4>${f[0]}</h4><p>${f[1]}</p></div>`).join('')}</div></div>
+ <div class="c6 card"><h3><span class="chip t-o">${ico('star')}</span>${t.g2h}</h3><div class="scale" style="margin-top:14px">${t.scale.map((x,i)=>`<div style="background:${sc[i]}"><b>${i+1}</b><strong style="display:block;font-weight:600">${t.lv[i]}</strong><span style="opacity:.92">${x}</span></div>`).join('')}</div><p class="muted" style="margin-top:12px">${t.g2p}</p></div>
+ <div class="c6 card"><h3><span class="chip t-g">${ico('go')}</span>${t.thrT}</h3><div style="margin-top:14px"><div class="thr"><div style="width:55%;background:${COL.r}">Pass</div><div style="width:15%;background:${COL.o}">Watch</div><div style="width:30%;background:${COL.g}">Go</div></div><div class="thrl" style="position:relative;height:18px"><span style="position:absolute;left:0">0</span><span style="position:absolute;left:55%;transform:translateX(-50%)">55</span><span style="position:absolute;left:70%;transform:translateX(-50%)">70</span><span style="position:absolute;right:0">100</span></div></div><ul style="margin:14px 0 0;padding-left:18px;font-size:13px">${t.rules.slice(3).map(x=>`<li>${x}</li>`).join('')}</ul><p class="muted">${t.g3p}</p></div>
+ <div class="c12 card"><h3><span class="chip t-c">${ico('pie')}</span>${t.wT}</h3><div style="margin-top:12px"><b>${t.lic}</b>${wb('lic')}<b>${t.comp}</b>${wb('comp')}</div></div>
+ <div class="c12 card"><h3><span class="chip t-k">${ico('lib')}</span>${t.critT}</h3><div class="scroll" style="margin-top:10px"><table class="ct2"><thead><tr><th>${t.thS}</th><th>${t.thL}</th><th>${t.thC}</th><th>${t.thK}</th></tr></thead><tbody>${SECS.map(s=>`<tr><td><div style="display:flex;gap:10px;align-items:center"><span class="chip t-${SC[s.id]}" style="width:32px;height:32px;border-radius:9px">${ico(s.id)}</span><b>${esc(sn(s))}</b></div></td><td>${s.w.lic}%</td><td>${s.w.comp?s.w.comp+'%':'-'}</td><td>${s.crit.map(c=>esc(cx(c)[0])+(c.red?' (red flag)':'')).join(', ')}</td></tr>`).join('')}</tbody></table></div></div>
+ </div>`;
+}
+
+async function exportStatic(){const t=L();toast(t.building);
+ const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
+ let html=$('view').innerHTML.replace(/<button[^>]*id="b-exp"[^>]*>[\s\S]*?<\/button>/,'').replace(/<button[^>]*data-dec[^>]*>[\s\S]*?<\/button>/g,'');
+ const urls=[...new Set([...html.matchAll(/img\/[a-z0-9-]+\.jpg/g)].map(m=>m[0]))];
+ for(const u of urls){try{const b=await (await fetch(u)).blob();const d=await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(b)});html=html.split(u).join(d)}catch(e){}}
+ const doc=`<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(st.title)} scorecard</title><style>${css}\nbody{padding:16px;max-width:1240px;margin:0 auto}.gfg{animation:none}figure{cursor:default}</style></head><body>${html}</body></html>`;
+ open(`<h2>${t.exportT}</h2><p class="muted">${t.exportWhy}</p><textarea id="io">${esc(doc)}</textarea><div class="row"><button class="pri" data-x="copymd">Copy</button><button data-x="close">${t.close}</button></div><div class="msg" id="msg">${Math.round(doc.length/1024)} KB</div>`)}
+
+/* ================= persistence ================= */
+let tmr;
+let undoS=[],snap='',upend=false,savedAt=0;
+function changed(hard){if(snap&&(hard||!upend)){undoS.push(snap);if(undoS.length>40)undoS.shift();upend=true;setTimeout(()=>upend=false,900)}snap=JSON.stringify(st);st.updated=Date.now();clearTimeout(tmr);tmr=setTimeout(()=>{if(st.seed||st.title||Object.keys(st.scores).length){lib[st.id]=st;store.set(LIBK,lib)}store.set(CURK,st);savedAt=Date.now();updSaved()},300);live();updSaved()}
+function updSaved(){const e=$('saved'),u=$('b-undo');if(u)u.disabled=!undoS.length;if(!e)return;e.textContent=savedAt?L().savedAgo(Math.round((Date.now()-savedAt)/1000)):''}
+setInterval(updSaved,15000);
+function undo(){if(!undoS.length)return;st=JSON.parse(undoS.pop());snap=JSON.stringify(st);upend=false;store.set(CURK,st);lib[st.id]=st;store.set(LIBK,lib);render();toast(L().undone)}
+function load(x){st=Object.assign(blank(),JSON.parse(JSON.stringify(x)));['facts','scores','notes','conf','sum','na'].forEach(k=>st[k]=st[k]||{});store.set(CURK,st);undoS=[];snap=JSON.stringify(st);updSaved()}
+function go(v){view=v;if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();scrollTo({top:0})}
+function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1600)}
+
+/* ================= dialogs ================= */
+const ov=$('ov'),dlg=$('dlg');
+function open(html){dlg.innerHTML=html;ov.classList.add('open');dlg.querySelector('button,textarea')?.focus()}
+function close(){ov.classList.remove('open')}
+ov.addEventListener('click',e=>{if(e.target===ov)close()});
+function ioView(){const t=L();open(`<h2>${t.ioT}</h2><p class="muted">${t.ioWhy}</p><textarea id="io">${esc(JSON.stringify(st,null,1))}</textarea><div class="row"><button class="pri" data-x="copyjson">${t.copyJson}</button><button data-x="all">${t.all}</button><button data-x="import">${t.imp}</button><button data-x="close">${t.close}</button></div><div class="msg" id="msg"></div>`)}
+function md(){const r=calc(),t=L(),vi=lang==='vi',out=[];
+ out.push(`# ${st.title||'Untitled'}`,`${st.mode==='lic'?t.lic:t.comp} | ${st.reviewer||''} ${st.date||''}`,'',`**${r.score??'-'}/100, ${r.v}** (${t.scored(r.done,r.tot,Math.round(r.comp*100))})`);
+ if(r.flags.length)out.push(t.red+r.flags.map(f=>cx(f.c)[0]).join(', '));
+ for(const s of SECS){const sc=secScore(s);out.push('',`## ${sn(s)}: ${sc==null?'-':Math.round(sc)}${s.w[st.mode]?` (${s.w[st.mode]}%)`:''}${st.conf[s.id]?` | ${st.conf[s.id]}`:''}`);
+  const f=s.facts.filter(x=>st.facts[x[0]]).map(x=>`- ${fl(x)}: ${st.facts[x[0]]}`);if(f.length)out.push(t.fact,...f);
+  const j=s.crit.filter(c=>st.scores[c.id]).map(c=>`- ${cx(c)[0]}: ${st.scores[c.id]}/5${st.notes[c.id]?', '+st.notes[c.id]:''}`);if(j.length)out.push(t.judge,...j)}
+ const blk=(title,arr)=>{const lines=arr.filter(f=>st.sum[f[0]]).map(f=>`**${vi?f[3]:f[1]}:** ${st.sum[f[0]]}`);if(lines.length)out.push('',`## ${title}`,...lines)};
+ blk(t.swot,SUMF);blk(t.acts,ACTF);
+ const q=QF.filter(x=>st.sum[x[0]]).map(x=>`**${vi?x[2]:x[1]}** ${st.sum[x[0]]}`);if(q.length)out.push('',`## ${t.qs}`,...q);
+ return out.join('\n')}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast(L().copied);return true}catch(e){return false}}
+
+/* ================= events ================= */
+document.addEventListener('click',async e=>{
+ const t=L(),b=e.target.closest('button,[data-res],[data-zoom],a[href^="#"]');if(!b)return;
+ if(b.closest('#dlg')){
+  const x=b.dataset.x;if(x==='close')close();
+  if(x==='copyjson'||x==='copymd'){if(!await copy($('io').value))$('msg').textContent=t.blocked}
+  if(x==='all'){$('io').value=JSON.stringify(allEvals(),null,1);$('msg').textContent=t.shown(allEvals().length)}
+  if(x==='import'){try{let d=JSON.parse($('io').value);d=Array.isArray(d)?d:[d];let n=0;for(const it of d){if(it&&it.scores&&it.id){lib[it.id]=Object.assign(blank(),it);n++}}store.set(LIBK,lib);$('msg').textContent=n?t.imported(n):t.noneFound;shell()}catch(err){$('msg').textContent=t.badJson}}
+  return}
+ if(b.tagName==='A'){return}
+ if(b.dataset.zoom){open(`<img src="${esc(b.dataset.zoom)}" alt=""><p style="font-weight:600;margin:10px 0 0">${esc(b.dataset.cap)}</p><div class="row"><button data-x="close">${t.close}</button></div>`);return}
+ if(b.dataset.del||b.dataset.reset){const id=b.dataset.del||b.dataset.reset;if(b.dataset.sure){delete lib[id];store.set(LIBK,lib);if(st.id===id)load(SEED.find(s=>s.id===id)||SEED[0]);render()}else{b.dataset.sure=1;b.textContent=t.sure}return}
+ if(b.dataset.res!==undefined&&b.dataset.res){load(allEvals().find(x=>x.id===b.dataset.res));go('result');return}
+ if(b.dataset.edit){load(allEvals().find(x=>x.id===b.dataset.edit));step=0;go('evaluate');return}
+ if(b.dataset.c){const c=b.dataset.c,n=+b.dataset.n;delete hov[c];delete st.na[c];st.scores[c]===n?delete st.scores[c]:st.scores[c]=n;paint(c);setAct(c);changed(1);return}
+ if(b.dataset.dec){step=7;go('evaluate');return}
+ if(b.dataset.chip){toggleChip(b.dataset.chip,b.dataset.v);return}
+ if(b.id==='b-rub'){showRub=!showRub;$('crits').classList.toggle('showrub',showRub);b.setAttribute('aria-pressed',showRub);b.innerHTML=ico('guide')+(showRub?t.hideRub:t.showRub);return}
+ if(b.dataset.jump){const id=b.dataset.jump;setAct(id);$('cr-'+id).scrollIntoView({block:'center',behavior:'smooth'});return}
+ if(b.id==='b-nextun'){const list=[];for(let k=0;k<7;k++){const i=(step+k)%7;if(SECS[i].w[st.mode])SECS[i].crit.forEach(c=>{if(!st.scores[c.id]&&!st.na[c.id])list.push([i,c.id])})}if(list.length){const [i,id]=list[0];if(i!==step){step=i;render()}setTimeout(()=>{setAct(id);$('cr-'+id)?.scrollIntoView({block:'center',behavior:'smooth'})},60)}return}
+ if(b.id==='b-draft'){draft();return}
+ if(b.dataset.na){const c=b.dataset.na;delete hov[c];if(st.na[c])delete st.na[c];else{st.na[c]=true;delete st.scores[c]}paint(c);setAct(c);changed(1);return}
+ if(b.dataset.nextun){$('b-nextun')?.click();return}
+ if(b.id==='b-undo'){undo();return}
+ if(b.id==='b-exp'){exportStatic();return}
+ if(b.dataset.ovv!==undefined){ovV=b.dataset.ovv;render();return}
+ if(b.dataset.sort){ovSort=b.dataset.sort;render();return}
+ if(b.id==='ovreset'||b.id==='ovreset2'){ovQ='';ovV='';ovS='';ovSort='';render();return}
+ if(b.dataset.step){step=+b.dataset.step;render();return}
+ if(b.dataset.go){step=Math.max(0,Math.min(7,step+ +b.dataset.go));render();scrollTo({top:0});return}
+ if(b.dataset.view){go(b.dataset.view);return}
+ if(b.dataset.m){st.mode=b.dataset.m;changed(1);render();return}
+ if(b.dataset.lg){lang=b.dataset.lg;store.set(LGK,lang);render();return}
+ if(b.id==='b-new'||b.id==='b-start'){load(blank());step=0;go('evaluate');setTimeout(()=>$('f-title')?.focus(),50);return}
+ if(b.id==='b-io'){ioView();return}
+ if(b.id==='b-copy'){const tx=md();if(!await copy(tx))open(`<h2>${t.sumCopyT}</h2><textarea id="io">${esc(tx)}</textarea><div class="row"><button class="pri" data-x="copymd">Copy</button><button data-x="close">${t.close}</button></div><div class="msg" id="msg"></div>`);return}
+});
+function setAct(cid){document.querySelectorAll('.crit.act').forEach(x=>x.classList.remove('act'));const el=$('cr-'+cid);if(el){el.classList.add('act');actC=cid}}
+document.addEventListener('mouseover',e=>{const b=e.target.closest?.('.pick button');if(!b)return;const c=b.dataset.c;if(hov[c]!==+b.dataset.n){hov[c]=+b.dataset.n;paint(c)}});
+document.addEventListener('mouseout',e=>{const p=e.target.closest?.('.pick');if(!p||p.contains(e.relatedTarget))return;const c=p.id.slice(3);if(hov[c]){delete hov[c];paint(c)}});
+document.addEventListener('focusin',e=>{const c=e.target.closest?.('.crit');if(c)setAct(c.dataset.crit)});
+document.addEventListener('pointerdown',e=>{const c=e.target.closest?.('.crit');if(c)setAct(c.dataset.crit)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.matches?.('textarea.one')){e.preventDefault();return}
+ if(e.key==='Escape'){close();return}
+ if(view!=='evaluate'||!actC||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+ const ids=SECS[step]&&SECS[step].crit?SECS[step].crit.map(c=>c.id):[];
+ if((e.key==='ArrowDown'||e.key==='ArrowUp')&&ids.includes(actC)){e.preventDefault();const j=ids.indexOf(actC)+(e.key==='ArrowDown'?1:-1);if(ids[j]){setAct(ids[j]);$('cr-'+ids[j]).scrollIntoView({block:'center',behavior:'smooth'})}return}
+ if(e.key==='0'){e.preventDefault();$('na-'+actC)?.click();return}
+ if(/^[1-5]$/.test(e.key)){e.preventDefault();delete st.na[actC];st.scores[actC]=+e.key;paint(actC);changed(1);const ids=SECS[step].crit.map(c=>c.id),i=ids.indexOf(actC);if(i<ids.length-1){setAct(ids[i+1]);$('cr-'+ids[i+1]).scrollIntoView({block:'nearest',behavior:'smooth'})}}
+});
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;if(view==='evaluate'&&(e.key==='n'||e.key==='p')){step=Math.max(0,Math.min(7,step+(e.key==='n'?1:-1)));render()}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();undo()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('[data-res]')&&e.target.tagName!=='BUTTON'){load(allEvals().find(x=>x.id===e.target.dataset.res));go('result')}});
+document.addEventListener('input',e=>{const t=e.target;if(t.closest('#dlg'))return;
+ if(t.id==='ovq'){ovQ=t.value;const pos=t.selectionStart;render();const q=$('ovq');if(q){q.focus();q.setSelectionRange(pos,pos)}return}
+ if(t.dataset.f!=null)st.facts[t.dataset.f]=t.value;else if(t.dataset.n2)st.notes[t.dataset.n2]=t.value;else if(t.dataset.cf)st.conf[t.dataset.cf]=t.value;else if(t.dataset.s)st.sum[t.dataset.s]=t.value;else if(t.id==='f-title')st.title=t.value;else if(t.id==='f-reviewer')st.reviewer=t.value;else if(t.id==='f-date')st.date=t.value;else return;
+ if(t.dataset.f!=null&&CHIPS[t.dataset.f])paintChips();grow(t);
+ if(t.dataset.n2)setTimeout(()=>paint(t.dataset.n2));
+ changed();if(t.id==='f-title')shell();});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='ovs'){ovS=t.value;render()}if(t.dataset.cmp!==undefined){cmp[+t.dataset.cmp]=t.value;render()}});
+$('gsel').addEventListener('change',e=>{load(allEvals().find(x=>x.id===e.target.value)||st);render()});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==view){view=h;render();scrollTo({top:0})}});
+addEventListener('claude:export',e=>e.detail?.setRows?.('#view',ALLC.map(({s,c})=>({Section:sn(s),Criterion:cx(c)[0],Score:st.scores[c.id]??'',Evidence:st.notes[c.id]??''}))));
+
+/* ================= boot ================= */
+function start(d){
+ let x=d&&d.st?d.st:store.get(CURK);if(!x||x.sample)x=SEED[0];load(x);
+ if(d&&d.view)view=d.view;if(d&&d.step!=null)step=d.step;
+ const h=location.hash.slice(1);if(VIEWS.includes(h))view=h;
+ render();
+}
+window.claude?.hot?.snapshot?.(()=>({st,view,step}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
