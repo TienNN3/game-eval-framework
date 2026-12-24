@@ -18,7 +18,7 @@ Seven sections, 44 criteria, each split into FACT (objective data with a source)
 | SEA market fit | 10% | 5% |
 | Business and licensing | 10% | not scored |
 
-The licensing recommendations are **Proceed** for 70–100, **Reassess later** for 55–69, and **Do not proceed** for 0–54. A red-flag score of 1 or 2 caps the recommendation at **Reassess later**.
+The licensing recommendations are **Proceed** for 70–100, **Reassess later** for 55–69, and **Not a fit right now** for 0–54. The lowest tier applies to the version reviewed and can be revisited after a substantial update. A red-flag score of 1 or 2 caps the recommendation at **Reassess later**.
 
 ## Screens
 
