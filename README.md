@@ -18,7 +18,7 @@ Seven sections, 44 criteria, each split into FACT (objective data with a source)
 | SEA market fit | 10% | 5% |
 | Business and licensing | 10% | not scored |
 
-Verdict: Go from 70, Watch 55 to 69, Pass below 55. Any red-flag criterion scored 1 or 2 caps the verdict at Watch.
+The licensing recommendations are **Proceed** for 70–100, **Reassess later** for 55–69, and **Do not proceed** for 0–54. A red-flag score of 1 or 2 caps the recommendation at **Reassess later**.
 
 ## Screens
 
